@@ -477,36 +477,48 @@ def _atomic_replace_tree(source: Path, destination: Path) -> None:
             shutil.rmtree(temporary)
 
 
-def _resolve_codex_home(source_root: Path, codex_home: Path) -> Path:
-    expanded_codex_home = codex_home.expanduser()
-    if expanded_codex_home.is_symlink():
-        _fail(f"Refusing symlinked Codex home: {expanded_codex_home}")
-    resolved_codex_home = expanded_codex_home.resolve()
+def _resolve_config_home(source_root: Path, config_home: Path) -> Path:
+    expanded_config_home = config_home.expanduser()
+    if expanded_config_home.is_symlink():
+        _fail(f"Refusing symlinked configuration home: {expanded_config_home}")
+    resolved_config_home = expanded_config_home.resolve()
     unsafe_targets = {
-        Path(resolved_codex_home.anchor),
+        Path(resolved_config_home.anchor),
         Path.home().resolve(),
         source_root.resolve(),
     }
     if (
-        resolved_codex_home in unsafe_targets
-        or source_root.resolve() in resolved_codex_home.parents
+        resolved_config_home in unsafe_targets
+        or source_root.resolve() in resolved_config_home.parents
     ):
-        _fail(f"Unsafe Codex home target: {resolved_codex_home}")
-    return resolved_codex_home
+        _fail(f"Unsafe configuration home target: {resolved_config_home}")
+    return resolved_config_home
+
+
+def _skills_destination(config_home: Path, application: str) -> Path:
+    if application == "codex":
+        return config_home / "skills"
+    if application == "antigravity":
+        config = config_home / "config"
+        if config.is_symlink():
+            _fail(f"Refusing symlinked configuration directory: {config}")
+        return config / "skills"
+    _fail(f"Unsupported application: {application}")
 
 
 def purge_skills(
     source_root: Path,
-    codex_home: Path,
+    config_home: Path,
     *,
+    application: str = "codex",
     dry_run: bool = False,
     force: bool = False,
 ) -> tuple[str, ...]:
-    codex_home = _resolve_codex_home(source_root, codex_home)
+    config_home = _resolve_config_home(source_root, config_home)
 
-    state_path = codex_home / STATE_FILENAME
+    state_path = config_home / STATE_FILENAME
     instructions_hash, managed_skills = _load_state(state_path)
-    destination_skills = codex_home / "skills"
+    destination_skills = _skills_destination(config_home, application)
     if destination_skills.is_symlink():
         _fail(f"Refusing symlinked skills destination: {destination_skills}")
 
@@ -549,16 +561,17 @@ def purge_skills(
 
 def _deploy_validated(
     source_root: Path,
-    codex_home: Path,
+    config_home: Path,
     instructions: Path,
     source_skills: Mapping[str, Path],
     *,
+    application: str = "codex",
     dry_run: bool = False,
     force: bool = False,
 ) -> tuple[str, ...]:
-    state_path = codex_home / STATE_FILENAME
+    state_path = config_home / STATE_FILENAME
     previous_instructions_hash, previous_hashes = _load_state(state_path)
-    destination_skills = codex_home / "skills"
+    destination_skills = _skills_destination(config_home, application)
     if destination_skills.is_symlink():
         _fail(f"Refusing symlinked skills destination: {destination_skills}")
     source_hashes = {
@@ -567,7 +580,7 @@ def _deploy_validated(
     source_instructions_hash = _hash_file(instructions)
     actions: list[str] = []
 
-    destination_instructions = codex_home / "AGENTS.md"
+    destination_instructions = config_home / "AGENTS.md"
     if destination_instructions.is_symlink():
         _fail(f"Invalid global instruction destination: {destination_instructions}")
     if not destination_instructions.exists():
@@ -640,7 +653,7 @@ def _deploy_validated(
     if dry_run:
         return tuple(actions)
 
-    codex_home.mkdir(parents=True, exist_ok=True)
+    config_home.mkdir(parents=True, exist_ok=True)
     if any(
         action in {"CREATE global AGENTS.md", "UPDATE global AGENTS.md"}
         for action in actions
@@ -671,7 +684,7 @@ def _deploy_validated(
 
 
 def _configure_compaction_hook(
-    skill: Path | None, codex_home: Path, *, dry_run: bool
+    skill: Path | None, config_home: Path, *, dry_run: bool
 ) -> tuple[str, ...]:
     if skill is None or not (skill / "scripts/compaction.py").is_file():
         return ()
@@ -683,9 +696,9 @@ def _configure_compaction_hook(
         "--application",
         "codex",
         "--config-home",
-        str(codex_home),
+        str(config_home),
         "--recovery-script",
-        str(codex_home / "skills/work-system/scripts/compaction.py"),
+        str(config_home / "skills/work-system/scripts/compaction.py"),
     ]
     if dry_run:
         arguments.append("--dry-run")
@@ -697,7 +710,7 @@ def _configure_compaction_hook(
         _fail(f"Cannot configure compaction recovery: {error}")
     if result.returncode:
         _fail(f"Cannot configure compaction recovery: {result.stderr.strip()}")
-    target = codex_home / "hooks.json"
+    target = config_home / "hooks.json"
     if dry_run:
         proposed = json.loads(result.stdout)
         if target.is_file() and json.loads(target.read_text()) == proposed:
@@ -707,34 +720,40 @@ def _configure_compaction_hook(
 
 def deploy(
     source_root: Path,
-    codex_home: Path,
+    config_home: Path,
     *,
+    application: str = "codex",
     dry_run: bool = False,
     force: bool = False,
     update_external_skills: bool = False,
 ) -> tuple[str, ...]:
     source_root = source_root.resolve()
-    codex_home = _resolve_codex_home(source_root, codex_home)
+    config_home = _resolve_config_home(source_root, config_home)
     with _external_skill_sources(
         source_root,
         update=update_external_skills,
         dry_run=dry_run,
     ) as (external_skills, external_actions):
         instructions, source_skills = _validate_sources(source_root, external_skills)
-        hook_actions = _configure_compaction_hook(
-            source_skills.get("work-system"), codex_home, dry_run=True
+        hook_actions = (
+            _configure_compaction_hook(
+                source_skills.get("work-system"), config_home, dry_run=True
+            )
+            if application == "codex"
+            else ()
         )
         deployment_actions = _deploy_validated(
             source_root,
-            codex_home,
+            config_home,
             instructions,
             source_skills,
+            application=application,
             dry_run=dry_run,
             force=force,
         )
         if hook_actions and not dry_run:
             _configure_compaction_hook(
-                source_skills.get("work-system"), codex_home, dry_run=False
+                source_skills.get("work-system"), config_home, dry_run=False
             )
         return external_actions + deployment_actions + hook_actions
 
@@ -742,9 +761,21 @@ def deploy(
 def _parse_args(arguments: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Deploy repository-owned Codex instructions and skills, or purge only "
+            "Deploy repository-owned agent instructions and skills, or purge only "
             "the skills."
         )
+    )
+    parser.add_argument(
+        "--application",
+        choices=("codex", "antigravity"),
+        default="codex",
+        help="Deployment target (default: codex).",
+    )
+    parser.add_argument(
+        "--gemini-home",
+        type=Path,
+        default=Path.home() / ".gemini",
+        help="Global Antigravity configuration directory (default: ~/.gemini).",
     )
     parser.add_argument(
         "--codex-home",
@@ -785,18 +816,23 @@ def main(
     options = _parse_args(sys.argv[1:] if arguments is None else arguments)
     if repository_root is None:
         repository_root = Path(__file__).resolve().parents[1]
+    config_home = (
+        options.codex_home if options.application == "codex" else options.gemini_home
+    )
     try:
         if options.purge_skills:
             actions = purge_skills(
                 repository_root,
-                options.codex_home,
+                config_home,
+                application=options.application,
                 dry_run=options.dry_run,
                 force=options.force,
             )
         else:
             actions = deploy(
                 repository_root,
-                options.codex_home,
+                config_home,
+                application=options.application,
                 dry_run=options.dry_run,
                 force=options.force,
                 update_external_skills=options.update_external_skills,
@@ -808,7 +844,7 @@ def main(
         message = (
             "No repository-managed skills are installed."
             if options.purge_skills
-            else "Codex workflow is already current."
+            else f"{options.application.title()} workflow is already current."
         )
         print(message)
         return 0

@@ -15,6 +15,30 @@ Unslop is maintained in `skills/unslop/`. Deployment replaces the previously man
 copy with this version. Its upstream attribution and license notice are in
 `skills/unslop/attribution.txt`.
 
+## Gemini in T3 Code
+
+The installed T3 Code build `0.1.12-nightly.20261120.5009` supports Gemini through its
+Antigravity provider. Deploy the same guidance and skills with:
+
+```bash
+uv run python scripts/deploy.py --application antigravity
+```
+
+This copies global instructions to `~/.gemini/AGENTS.md` and skills to
+`~/.gemini/config/skills/`. The installed T3 Code links these into its private Antigravity
+profile. `--gemini-home PATH` selects a different destination for testing; T3 Code itself reads
+from the real `~/.gemini` directory. `--dry-run`, `--force`, and `--purge-skills` use the same
+ownership protections as Codex deployment. The default deployment still targets Codex.
+
+In T3 Code Settings, add or enable Antigravity, install it if prompted, and sign in with your
+Google account or select Gemini API key authentication. Select a Gemini model for the thread.
+Provider installation and authentication are separate from deploying this repository's files.
+
+Work-system supports manual workflow recovery in Antigravity. If the navigator cannot detect a
+conversation ID, use `--conversation <id>` with a unique, stable ID for the thread, as described
+in its skill instructions. Subsequent commands preserve that argument. Automatic compaction
+hook setup currently targets Codex and Claude Code only.
+
 ## Repository project records
 
 Work-system uses `docs/project.md` for shared project agreements. To inspect the reference,

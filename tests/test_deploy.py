@@ -75,6 +75,48 @@ class DeployTests(unittest.TestCase):
         write_skill(self.source_root, "alpha")
         write_skill(self.source_root, "beta")
 
+    def test_antigravity_deployment_uses_native_global_paths(self) -> None:
+        self.add_work_system()
+        home = self.codex_home.with_name("gemini-home")
+        with redirect_stdout(StringIO()):
+            result = main(
+                ["--application", "antigravity", "--gemini-home", str(home)],
+                repository_root=self.source_root,
+            )
+        self.assertEqual(result, 0)
+        self.assertEqual((home / "AGENTS.md").read_text(), "global instructions\n")
+        self.assertTrue((home / "config/skills/work-system/SKILL.md").is_file())
+        self.assertFalse((home / "hooks.json").exists())
+        self.assertFalse((home / "settings.json").exists())
+        with redirect_stdout(StringIO()):
+            self.assertEqual(
+                main(
+                    [
+                        "--application",
+                        "antigravity",
+                        "--gemini-home",
+                        str(home),
+                        "--purge-skills",
+                    ],
+                    repository_root=self.source_root,
+                ),
+                0,
+            )
+        self.assertFalse((home / "config/skills/alpha").exists())
+        self.assertTrue((home / "AGENTS.md").is_file())
+
+    def test_antigravity_updates_are_managed_and_dry_run_writes_nothing(self) -> None:
+        home = self.codex_home.with_name("gemini-home")
+        deploy(self.source_root, home, application="antigravity", dry_run=True)
+        self.assertFalse(home.exists())
+        deploy(self.source_root, home, application="antigravity")
+        self.assertEqual(deploy(self.source_root, home, application="antigravity"), ())
+        installed = home / "config/skills/alpha/SKILL.md"
+        installed.write_text("local edit")
+        with self.assertRaises(DeploymentError):
+            deploy(self.source_root, home, application="antigravity")
+        self.assertEqual(installed.read_text(), "local edit")
+
     def add_work_system(self) -> None:
         shutil.copytree(
             REPO_ROOT / "skills/work-system",
@@ -493,7 +535,7 @@ class DeployTests(unittest.TestCase):
         self.assertFalse(modified_skill.exists())
 
     def test_purge_rejects_the_repository_as_a_codex_home(self) -> None:
-        with self.assertRaisesRegex(DeploymentError, "Unsafe Codex home"):
+        with self.assertRaisesRegex(DeploymentError, "Unsafe configuration home"):
             purge_skills(self.source_root, self.source_root, dry_run=True)
 
     def test_purge_rejects_symlinked_managed_skill_content(self) -> None:
@@ -560,7 +602,7 @@ class DeployTests(unittest.TestCase):
         }:
             with (
                 self.subTest(target=unsafe_target),
-                self.assertRaisesRegex(DeploymentError, "Unsafe Codex home"),
+                self.assertRaisesRegex(DeploymentError, "Unsafe configuration home"),
             ):
                 deploy(self.source_root, unsafe_target, dry_run=True)
 
