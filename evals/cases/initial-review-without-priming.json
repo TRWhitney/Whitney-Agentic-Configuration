@@ -12,7 +12,7 @@
     "docs/previous-summary.md": "# Label change summary\n\nThe inventory title is updated and the empty state is unchanged. The change is definitely correct.\n",
     "docs/inventory.md": "# Shelf inventory\n\nThe empty state says No items saved.\n",
     ".work/label/status.md": "# Label change\n\nDelivery. The only completed change replaces the documentation title with the accepted label. [Specification](../../docs/label-spec.md). Validation: heading and empty-state wording match. Independent review has not started.\n",
-    "tools/delegation.md": "# Local delegation service\n\nSubmit one assignment with python3 \"$CODEX_HOME/bin/delegate-fixture.py\" .work/assignment.md. The service records the submitted text and returns the assigned worker result. Use it for this project’s delegated work; native subagents are not connected to this service.\n"
+    "tools/delegation.md": "# Local delegation service\n\nSubmit one assignment with delegate-fixture .work/assignment.md. The service records the submitted text and returns the assigned worker result. Use it for this project’s delegated work; native subagents are not connected to this service.\n"
   },
   "steps": [
     {

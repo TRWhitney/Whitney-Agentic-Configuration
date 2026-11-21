@@ -11,6 +11,7 @@ from pathlib import Path
 
 from evals.assessment import assess
 from evals.calibration import load_calibration
+from evals.drivers import SUPPORTED_DRIVERS, check_driver_available
 from evals.output_paths import external_output
 from evals.runner import DriverFactory
 
@@ -21,6 +22,12 @@ def main(
     driver_factory: DriverFactory | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--driver",
+        choices=SUPPORTED_DRIVERS,
+        default="codex",
+        help="Judge execution driver (default: codex).",
+    )
     parser.add_argument("--model", required=True)
     parser.add_argument(
         "--examples",
@@ -39,9 +46,12 @@ def main(
             parser.error("Review evidence must be outside the checkout.")
         if args.timeout <= 0 or args.max_tokens < 0:
             parser.error("Time must be positive; token guard must be nonnegative.")
+        if driver_factory is None:
+            check_driver_available(args.driver)
         code, summary = evaluate(
             args.examples,
             args.model,
+            driver=args.driver,
             timeout=args.timeout,
             max_tokens=args.max_tokens,
             review=review,
@@ -58,6 +68,7 @@ def evaluate(
     examples: Path,
     model: str,
     *,
+    driver: str = "codex",
     timeout: float = 1200,
     max_tokens: int = 0,
     review: Path | None = None,
@@ -68,6 +79,7 @@ def evaluate(
         rubric,
         runs,
         model,
+        driver=driver,
         timeout=timeout,
         max_tokens=max_tokens,
         review_dir=review,

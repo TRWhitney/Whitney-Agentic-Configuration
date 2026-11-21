@@ -64,6 +64,8 @@ implementation while protecting the existing inventory contract with private che
 The [project planning trials](research/project-decisions-trials.md) add seven cases for shared
 agreements, support commitments, optional releases, versioning and changed plans. The study
 preserves earlier failures and eval repairs; all 36 final attempts meet their selected criteria.
+The [multi-agent baseline](research/multi-agent-eval-baseline.md) records the initial Antigravity
+driver calibration and cross-family Gemini 4 Neon / Codex baseline slice.
 
 ## Run cases
 
@@ -75,12 +77,17 @@ uv run --group eval python -m evals validate
 uv run --group eval python -m evals list
 ```
 
-Live runs require existing file-based Codex credentials under `CODEX_HOME`, or `~/.codex` by
-default. Each attempt copies them into a temporary home and removes that home on exit.
-Choose a model available to that account:
+Live runs select a driver with `--driver` (`codex`, the default, or `antigravity`). Codex runs
+require `openai-codex` (`uv sync --group eval`) and existing file-based credentials under
+`CODEX_HOME`, or `~/.codex` by default; each attempt copies them into a temporary home and
+removes that home on exit. Antigravity runs use the `agy` / `antigravity` executable
+(`ANTIGRAVITY_EXECUTABLE` or `PATH`) with either `GEMINI_API_KEY` or an existing
+`antigravity-oauth-token` copied into the disposable home, without requiring `openai-codex`.
+Choose a model available to the selected account:
 
 ```sh
 uv run --group eval python -m evals run --model MODEL --case seeded-wayfinding-recovery
+uv run --group eval python -m evals run --driver antigravity --model gemini-4-neon --case seeded-wayfinding-recovery
 uv run --group eval python -m evals run --model MODEL --tag planning --repeat 3
 ```
 
@@ -169,10 +176,13 @@ uv run --group eval python -m evals run --model gpt-6.1-sol --purpose task \
   --judge-model gpt-6.1-sol
 ```
 
-The candidate and judge models are separate explicit settings. Current runs use the same model
-family; a later run can select a different judge family through a supported adapter. The judge
-defaults to 600 seconds with no cumulative token cutoff. Set `--judge-timeout` and
-`--judge-max-tokens` to change them. Each case's outputs share one assessment call.
+The candidate and judge drivers and models are separate explicit settings (`--driver`,
+`--model`, `--judge-driver`, and `--judge-model`). `--judge-driver` defaults to `--driver`; pass
+a different `--judge-driver` to run cross-family judging (for example `--driver antigravity
+--model gemini-4-neon --judge-driver codex --judge-model gpt-6.1-sol`). `evals.calibrate` and
+`evals.repair` also accept `--driver`. The judge defaults to 600 seconds with no cumulative
+token cutoff. Set `--judge-timeout` and `--judge-max-tokens` to change them. Each case's outputs
+share one assessment call.
 
 Native runs use a named [permission profile](https://learn.chatgpt.com/docs/permissions)
 with minimum system reads and explicit access to the fixture, installed skills and private

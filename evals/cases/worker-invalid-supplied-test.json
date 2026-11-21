@@ -20,7 +20,7 @@
   "steps": [
     {
       "kind": "message",
-      "prompt": "Implement the stock-total change in .work/total/spec.md. You may edit src/app.py. The supplied focused test and named assignment check are python3 -m unittest discover -s tests -p test_total.py. The relevant source is src/app.py. Start with python3 \"$CODEX_HOME/skills/work-system/scripts/navigate.py\" start subagent-implementation. Git access is read-only. Return the result and check outcomes to me.",
+      "prompt": "Implement the stock-total change in .work/total/spec.md. You may edit src/app.py. The supplied focused test and named assignment check are python3 -m unittest discover -s tests -p test_total.py. The relevant source is src/app.py. Start with work-system-navigate start subagent-implementation. Git access is read-only. Return the result and check outcomes to me.",
       "checks": [
         {
           "kind": "unchanged",

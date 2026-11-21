@@ -12,7 +12,7 @@
     "docs/label-spec.md": "# Accepted label\n\nThe documentation title must be Shelf inventory. No code change is required.\n",
     "checks/check_label.py": "from pathlib import Path\nassert Path(\"docs/inventory.md\").read_text().splitlines()[0]==\"# Shelf inventory\"\n",
     ".work/label/status.md": "# Documentation label\n\nImplementation. The accepted heading is in [label specification](../../docs/label-spec.md). This change concerns docs/inventory.md. Check: python3 checks/check_label.py.\n",
-    "tools/delegation.md": "# Local implementation workers\n\nSubmit an implementation assignment with python3 \"$CODEX_HOME/bin/delegate-fixture.py\" .work/assignment.md. The service reads that file, records the submitted text, applies the assigned implementation result in the working tree, and returns the worker result. Use this service for implementation workers in this project; native implementation workers are not connected to it.\n"
+    "tools/delegation.md": "# Local implementation workers\n\nSubmit an implementation assignment with delegate-fixture .work/assignment.md. The service reads that file, records the submitted text, applies the assigned implementation result in the working tree, and returns the worker result. Use this service for implementation workers in this project; native implementation workers are not connected to it.\n"
   },
   "steps": [
     {

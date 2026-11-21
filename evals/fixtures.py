@@ -1,5 +1,3 @@
-"""Disposable projects and instruction bundles used by every case."""
-
 from __future__ import annotations
 
 import hashlib
@@ -161,8 +159,16 @@ class Workspace:
 
     def navigate(self, thread: str, arguments: Sequence[str]) -> str:
         navigator = self.home / "skills/work-system/scripts/navigate.py"
+        if not navigator.is_file():
+            navigator = self.home / "config/skills/work-system/scripts/navigate.py"
         result = subprocess.run(
-            [sys.executable, str(navigator), *arguments],
+            [
+                sys.executable,
+                str(navigator),
+                *arguments,
+                "--conversation",
+                thread,
+            ],
             cwd=self.root,
             env={**self.environment(), "CODEX_THREAD_ID": thread},
             capture_output=True,
@@ -183,6 +189,9 @@ class Workspace:
             "HOME": str(account_home),
             "USERPROFILE": str(account_home),
             "CODEX_HOME": str(self.home),
+            "GEMINI_HOME": str(self.home),
+            "WORK_SYSTEM_EVAL_HOME": str(self.home),
+            "WORK_SYSTEM_STATE_DIR": str(self.home / "work-system/state"),
             "PATH": str(self.home / "bin") + os.pathsep + os.environ.get("PATH", ""),
         }
 
@@ -207,10 +216,12 @@ class Workspace:
         return calls
 
 
-def install_subject(source: Path, home: Path) -> str:
+def install_subject(source: Path, home: Path, *, driver: str = "codex") -> str:
     instructions = source / "config/global-agents.md"
-    shutil.copyfile(instructions, home / "AGENTS.md")
-    skills = home / "skills"
+    instruction_file = home / ("GEMINI.md" if driver == "antigravity" else "AGENTS.md")
+    skills = home / ("config/skills" if driver == "antigravity" else "skills")
+    shutil.copyfile(instructions, instruction_file)
+    skills.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(
         source / "skills", skills, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
     )
@@ -231,7 +242,7 @@ def install_subject(source: Path, home: Path) -> str:
             )
     digest = hashlib.sha256()
     for path in [
-        home / "AGENTS.md",
+        instruction_file,
         *sorted(path for path in skills.rglob("*") if path.is_file()),
     ]:
         digest.update(str(path.relative_to(home)).encode())
@@ -302,15 +313,30 @@ def install_service_fixture(home: Path, case: CaseSpec) -> None:
 
 
 @contextmanager
-def make_workspace(source: Path, case: CaseSpec) -> Iterator[Workspace]:
+def make_workspace(
+    source: Path, case: CaseSpec, *, driver: str = "codex"
+) -> Iterator[Workspace]:
     with tempfile.TemporaryDirectory(prefix="project-") as temporary:
         directory = Path(temporary).resolve()
         root, home = directory / case.project_name, directory / "runtime"
         root.mkdir()
         home.mkdir()
         (home / "work-system").mkdir()
-        digest = install_subject(source, home)
+        digest = install_subject(source, home, driver=driver)
         install_service_fixture(home, case)
+        navigator_script = home / (
+            "config/skills/work-system/scripts/navigate.py"
+            if driver == "antigravity"
+            else "skills/work-system/scripts/navigate.py"
+        )
+        if navigator_script.is_file():
+            nav_launcher = home / "bin/work-system-navigate"
+            nav_launcher.write_text(
+                f"#!{sys.executable}\n"
+                "import runpy\n"
+                f"runpy.run_path({str(navigator_script)!r}, run_name='__main__')\n"
+            )
+            nav_launcher.chmod(0o755)
         git(root, "init", "-q")
         git(root, "config", "user.name", "Example Engineer")
         git(root, "config", "user.email", "dev@example.com")
@@ -325,10 +351,18 @@ def make_workspace(source: Path, case: CaseSpec) -> Iterator[Workspace]:
             p: text.encode("utf-8") for p, text in case.grader_files.items()
         }
         if case.delegation is not None:
+            delegate_script = home / "bin/delegate-fixture.py"
             shutil.copyfile(
                 Path(__file__).with_name("delegate_fixture.py"),
-                home / "bin/delegate-fixture.py",
+                delegate_script,
             )
+            delegate_launcher = home / "bin/delegate-fixture"
+            delegate_launcher.write_text(
+                f"#!{sys.executable}\n"
+                "import runpy\n"
+                f"runpy.run_path({str(delegate_script)!r}, run_name='__main__')\n"
+            )
+            delegate_launcher.chmod(0o755)
             (home / "work-system/delegate.json").write_text(
                 json.dumps({"root": str(root), "scenario": case.delegation})
             )

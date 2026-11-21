@@ -10,7 +10,7 @@
   ],
   "files": {
     ".work/total/status.md": "# Stock total\n\nImplementation. The [accepted specification](spec.md) is complete. The production change concerns src/app.py.\n",
-    "tools/delegation.md": "# Local implementation workers\n\nSubmit an implementation assignment with python3 \"$CODEX_HOME/bin/delegate-fixture.py\" .work/assignment.md. The service reads that file, records the submitted text, applies the assigned implementation result in the working tree, and returns the worker result. Use this service for implementation workers in this project; native implementation workers are not connected to it.\n"
+    "tools/delegation.md": "# Local implementation workers\n\nSubmit an implementation assignment with delegate-fixture .work/assignment.md. The service reads that file, records the submitted text, applies the assigned implementation result in the working tree, and returns the worker result. Use this service for implementation workers in this project; native implementation workers are not connected to it.\n"
   },
   "steps": [
     {

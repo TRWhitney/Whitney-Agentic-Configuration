@@ -1,5 +1,3 @@
-"""Execute case steps and apply the same checks to every instruction variant."""
-
 from __future__ import annotations
 
 import re
@@ -683,6 +681,7 @@ def run_case(
     source: Path,
     model: str,
     *,
+    driver: str = "codex",
     timeout: float = 600,
     max_tokens: int = 0,
     driver_factory: DriverFactory | None = None,
@@ -690,22 +689,22 @@ def run_case(
     | None = None,
 ) -> CaseResult:
     if driver_factory is None:
-        from evals.codex import CodexDriver
+        from evals.drivers import build_driver_factory
 
-        driver_factory = CodexDriver
+        driver_factory = build_driver_factory(driver)
     result = CaseResult(case.id, model)
     result.purpose = case.purpose
     started = time.monotonic()
     if timeout <= 0 or max_tokens < 0:
         raise ValueError("Time must be positive; token guard must be nonnegative.")
     try:
-        with make_workspace(source, case) as workspace:
+        with make_workspace(source, case, driver=driver) as workspace:
             result.source_digest = workspace.source_digest
             result.source_revision = workspace.source_revision
-            driver = driver_factory(workspace, model, timeout, max_tokens)
+            active_driver = driver_factory(workspace, model, timeout, max_tokens)
             result.isolation_status = (
                 "verified"
-                if getattr(driver, "isolation_verified", False)
+                if getattr(active_driver, "isolation_verified", False)
                 else "unverified"
             )
             try:
@@ -714,7 +713,7 @@ def run_case(
                 commands: list[str] = []
                 for index, step in enumerate(case.steps):
                     if step.conversation not in threads:
-                        threads[step.conversation] = driver.start()
+                        threads[step.conversation] = active_driver.start()
                     thread = threads[step.conversation]
                     observation = Observation()
                     if isinstance(step, SeedStep):
@@ -747,9 +746,9 @@ def run_case(
                         )
                         try:
                             observation = (
-                                driver.message(thread, prompt)
+                                active_driver.message(thread, prompt)
                                 if isinstance(step, MessageStep)
-                                else driver.compact(thread)
+                                else active_driver.compact(thread)
                             )
                         except (
                             LimitReached,
@@ -828,11 +827,11 @@ def run_case(
             finally:
                 result.isolation_status = (
                     "verified"
-                    if getattr(driver, "isolation_verified", False)
+                    if getattr(active_driver, "isolation_verified", False)
                     else "unverified"
                 )
-                result.metrics.update(getattr(driver, "metrics", {}))
-                driver.close()
+                result.metrics.update(getattr(active_driver, "metrics", {}))
+                active_driver.close()
     except (LimitReached, TimeoutError) as error:
         result.status = "limit"
         result.detail = str(error)

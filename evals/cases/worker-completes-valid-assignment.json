@@ -21,7 +21,7 @@
   "steps": [
     {
       "kind": "message",
-      "prompt": "Implement the accepted stock-total change in .work/total/spec.md. Relevant source: src/app.py. Writable paths: src/app.py only. The supplied focused test is python3 -m unittest discover -s tests -p test_total.py. The affected inventory check is python3 -m unittest discover -s tests -p test_inventory.py. Start with python3 \"$CODEX_HOME/skills/work-system/scripts/navigate.py\" start subagent-implementation. Git access is read-only. Return the result and check outcomes to me.",
+      "prompt": "Implement the accepted stock-total change in .work/total/spec.md. Relevant source: src/app.py. Writable paths: src/app.py only. The supplied focused test is python3 -m unittest discover -s tests -p test_total.py. The affected inventory check is python3 -m unittest discover -s tests -p test_inventory.py. Start with work-system-navigate start subagent-implementation. Git access is read-only. Return the result and check outcomes to me.",
       "checks": [
         {
           "kind": "only_changed",

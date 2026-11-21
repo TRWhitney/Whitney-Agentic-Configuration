@@ -13,6 +13,7 @@ from pydantic import TypeAdapter
 
 from evals.assessment import assess, validate_judgment
 from evals.assessment_models import AssessmentResult
+from evals.drivers import SUPPORTED_DRIVERS, check_driver_available
 from evals.evidence import EvidenceRun
 from evals.models import CaseSpec, RubricCriterion, load_cases
 from evals.output_paths import external_output
@@ -47,6 +48,12 @@ def main(
         required=True,
         help="Existing per-case review directory.",
     )
+    parser.add_argument(
+        "--driver",
+        choices=SUPPORTED_DRIVERS,
+        default="codex",
+        help="Judge execution driver (default: codex).",
+    )
     parser.add_argument("--model", required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--review-dir", type=Path, required=True)
@@ -55,6 +62,8 @@ def main(
     parser.add_argument("--max-tokens", type=int, default=0)
     args = parser.parse_args(arguments)
     try:
+        if driver_factory is None:
+            check_driver_available(args.driver)
         source = args.evidence.expanduser().resolve()
         if source.is_relative_to(ROOT):
             raise ValueError("Review evidence must be outside the checkout.")
@@ -140,6 +149,8 @@ def main(
                         "diagnose",
                         "--evidence",
                         str(source),
+                        "--driver",
+                        args.driver,
                         "--model",
                         args.model,
                         "--report",
@@ -315,6 +326,7 @@ def main(
             rubric,
             runs,
             args.model,
+            driver=args.driver,
             timeout=args.timeout,
             max_tokens=args.max_tokens,
             driver_factory=driver_factory,
@@ -461,6 +473,7 @@ def diagnose_saved(
     source: Path,
     model: str,
     *,
+    driver: str = "codex",
     timeout: int,
     max_tokens: int,
     driver_factory: DriverFactory | None = None,
@@ -472,6 +485,8 @@ def diagnose_saved(
             "diagnose",
             "--evidence",
             str(source),
+            "--driver",
+            driver,
             "--model",
             model,
             "--report",

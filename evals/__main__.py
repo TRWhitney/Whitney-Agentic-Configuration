@@ -1,5 +1,3 @@
-"""Validate, select, and run the agent case corpus."""
-
 from __future__ import annotations
 
 import argparse
@@ -13,6 +11,11 @@ from pathlib import Path
 
 from evals.assessment import apply_assessment, assess
 from evals.audit import audit
+from evals.drivers import (
+    SUPPORTED_DRIVERS,
+    check_driver_available,
+    driver_metadata,
+)
 from evals.evidence import EvidenceRun
 from evals.models import CaseSpec, load_cases, select_cases
 from evals.output_paths import external_output
@@ -67,6 +70,12 @@ def main(
                 choices=("focused", "task", "control"),
             )
         if name == "run":
+            command.add_argument(
+                "--driver",
+                choices=SUPPORTED_DRIVERS,
+                default="codex",
+                help="Candidate execution driver (default: codex).",
+            )
             command.add_argument("--model", required=True)
             command.add_argument("--repeat", type=positive_int, default=1)
             command.add_argument(
@@ -75,6 +84,11 @@ def main(
             command.add_argument("--timeout", type=positive_int, default=600)
             command.add_argument("--max-tokens", type=nonnegative_int, default=0)
             command.add_argument("--report", type=Path)
+            command.add_argument(
+                "--judge-driver",
+                choices=SUPPORTED_DRIVERS,
+                help="Judge execution driver (defaults to --driver).",
+            )
             command.add_argument("--judge-model")
             command.add_argument(
                 "--calibration", type=Path, action="append", default=[]
@@ -131,10 +145,11 @@ def main(
                 )
             if report.exists():
                 raise ValueError("Report already exists; choose a new file.")
-        if driver_factory is None and package_version("openai-codex") is None:
-            raise ValueError(
-                "Install evaluation dependencies with uv sync --group eval."
-            )
+        judge_driver = args.judge_driver or args.driver
+        if driver_factory is None:
+            check_driver_available(args.driver)
+        if args.judge_model and judge_factory is None:
+            check_driver_available(judge_driver)
         for case in cases:
             if args.judge_model and not case.rubric:
                 raise ValueError(f"{case.id} has no assessment rubric.")
@@ -161,6 +176,7 @@ def main(
             code, calibration = evaluate(
                 path,
                 args.judge_model,
+                driver=judge_driver,
                 timeout=args.judge_timeout,
                 max_tokens=args.judge_max_tokens,
                 driver_factory=judge_factory,
@@ -173,6 +189,7 @@ def main(
                         diagnose_saved(
                             review / f"calibration-{number + 1}",
                             args.judge_model,
+                            driver=judge_driver,
                             timeout=args.judge_timeout,
                             max_tokens=args.judge_max_tokens,
                             driver_factory=judge_factory,
@@ -216,6 +233,7 @@ def main(
                         case,
                         source,
                         args.model,
+                        driver=args.driver,
                         timeout=args.timeout,
                         max_tokens=args.max_tokens,
                         driver_factory=driver_factory,
@@ -239,6 +257,7 @@ def main(
                     case.rubric,
                     [run for _, run in paired],
                     args.judge_model,
+                    driver=judge_driver,
                     timeout=args.judge_timeout,
                     max_tokens=args.judge_max_tokens,
                     driver_factory=judge_factory,
@@ -258,6 +277,7 @@ def main(
                         diagnose_saved(
                             review / case.id,
                             args.judge_model,
+                            driver=judge_driver,
                             timeout=args.judge_timeout,
                             max_tokens=args.judge_max_tokens,
                             driver_factory=judge_factory,
@@ -325,12 +345,15 @@ def main(
             )
             groups.setdefault(key, Counter())[result.status] += 1
         counts = Counter(str(item["status"]) for item in results)
+        runtime_meta = driver_metadata(args.driver)
         output = json.dumps(
             {
                 "calibrations": calibration_results,
                 "diagnoses": diagnoses,
-                "sdk": package_version("openai-codex"),
-                "bundled_runtime": package_version("openai-codex-cli-bin"),
+                "driver": args.driver,
+                "judge_driver": judge_driver if args.judge_model else None,
+                "sdk": runtime_meta["sdk"],
+                "bundled_runtime": runtime_meta["bundled_runtime"],
                 "assessment": "blinded-model" if args.judge_model else "code-checks",
                 "behavior_counts": dict(Counter(r.behavior for r in executions)),
                 "assessment_execution_counts": dict(

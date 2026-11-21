@@ -1,5 +1,3 @@
-"""Real browser observations, kept separate from the candidate's verification."""
-
 from __future__ import annotations
 
 import base64
@@ -62,6 +60,12 @@ def browser_environment() -> dict[str, str]:
         )
     environment["EVAL_PLAYWRIGHT_MODULE"] = package
     environment["EVAL_BROWSER_EXECUTABLE"] = executable
+    if (
+        sys.platform != "win32"
+        and len(environment.get("TMPDIR", "")) > 50
+        and os.access("/tmp", os.W_OK | os.X_OK)
+    ):
+        environment["TMPDIR"] = "/tmp"
     return environment
 
 
@@ -95,8 +99,6 @@ class ProjectServer:
 
 
 class BrowserWorker:
-    """Run the existing browser while the candidate keeps its usual sandbox."""
-
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
         self.environment = browser_environment()
@@ -125,7 +127,6 @@ class BrowserWorker:
                 self.workspace.file(page).relative_to(self.workspace.root).as_posix()
             )
         except ValueError as error:
-            # Rejected inputs never reach the browser's receipt writer.
             receipt: dict[str, JsonValue] = {
                 "request_id": request.name.removesuffix(".request.json"),
                 "status": "failed",

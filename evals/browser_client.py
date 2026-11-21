@@ -1,5 +1,3 @@
-"""Send local browser operations across the evaluation sandbox boundary."""
-
 from __future__ import annotations
 
 import base64
@@ -16,7 +14,8 @@ def main() -> int:
         print("Usage: browser-run SCENARIO_JSON OUTPUT_DIR", file=sys.stderr)
         return 2
     scenario = json.loads(Path(sys.argv[1]).read_text())
-    queue = Path(os.environ["CODEX_HOME"]) / "work-system/browser-queue"
+    eval_home = os.environ.get("WORK_SYSTEM_EVAL_HOME") or os.environ["CODEX_HOME"]
+    queue = Path(eval_home) / "work-system/browser-queue"
     identifier = uuid.uuid4().hex
     request = queue / (identifier + ".request.json")
     pending = queue / (identifier + ".pending")

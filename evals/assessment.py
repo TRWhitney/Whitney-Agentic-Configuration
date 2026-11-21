@@ -1,5 +1,3 @@
-"""Blind rubric assessment through the existing native execution boundary."""
-
 from __future__ import annotations
 
 import json
@@ -174,6 +172,7 @@ def assess(
     runs: list[EvidenceRun],
     model: str,
     *,
+    driver: str = "codex",
     timeout: float = 600,
     max_tokens: int = 0,
     driver_factory: DriverFactory | None = None,
@@ -214,7 +213,7 @@ def assess(
     metrics: dict[str, float | int] = {}
     tokens: int | None = None
     started = time.monotonic()
-    driver: Driver | None = None
+    active_driver: Driver | None = None
     review_created = False
 
     def finish(results: dict[int, AssessmentResult]) -> dict[int, AssessmentResult]:
@@ -275,21 +274,21 @@ def assess(
             workspace = Workspace(root, home, {}, "", None)
             try:
                 if driver_factory is None:
-                    from evals.codex import CodexDriver
+                    from evals.drivers import build_driver_factory
 
-                    driver = CodexDriver(
-                        workspace,
-                        model,
-                        timeout,
-                        max_tokens,
+                    factory = build_driver_factory(
+                        driver,
                         read_only=True,
                         instructions=instructions,
                         output_schema=judgment_schema(rubric, set(labels)),
                     )
+                    active_driver = factory(workspace, model, timeout, max_tokens)
                 else:
-                    driver = driver_factory(workspace, model, timeout, max_tokens)
-                thread = driver.start()
-                observation = driver.message(
+                    active_driver = driver_factory(
+                        workspace, model, timeout, max_tokens
+                    )
+                thread = active_driver.start()
+                observation = active_driver.message(
                     thread,
                     instructions + "\n\n" + json.dumps(manifest, ensure_ascii=False),
                 )
@@ -313,9 +312,9 @@ def assess(
                 metrics.update(error.metrics)
                 raise
             finally:
-                if driver is not None:
-                    metrics.update(getattr(driver, "metrics", {}))
-                    driver.close()
+                if active_driver is not None:
+                    metrics.update(getattr(active_driver, "metrics", {}))
+                    active_driver.close()
                 metrics["total_seconds"] = time.monotonic() - started
                 if review_dir is not None:
                     (review_dir / "judge-observation.json").write_text(
