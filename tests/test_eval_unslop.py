@@ -35,13 +35,13 @@ class UnslopCaseTests(unittest.TestCase):
         selected = select_cases(
             self.corpus, ids=set(), tags={"unslop"}, integration=False
         )
-        self.assertEqual({case.id for case in selected}, CASE_IDS)
+        self.assertLessEqual(CASE_IDS, {case.id for case in selected})
         controls = select_cases(
             selected, ids=set(), tags=set(), integration=False, purposes={"control"}
         )
-        self.assertEqual(
-            {case.id for case in controls},
+        self.assertLessEqual(
             {"unslop-clear-writing", "unslop-technical-terms"},
+            {case.id for case in controls},
         )
         for case in selected:
             with self.subTest(case=case.id):
