@@ -34,6 +34,23 @@ FRONTMATTER_PATTERN = re.compile(
 )
 
 
+@dataclass(frozen=True)
+class Application:
+    instructions: str
+    skills: Path
+    state_filename: str = STATE_FILENAME
+
+
+APPLICATIONS = {
+    "codex": Application("AGENTS.md", Path("skills")),
+    "claude": Application("CLAUDE.md", Path("skills")),
+    "gemini": Application(
+        "GEMINI.md", Path("skills"), ".whitney-workflow-deployment-gemini.json"
+    ),
+    "antigravity": Application("AGENTS.md", Path("config/skills")),
+}
+
+
 class DeploymentError(RuntimeError):
     """Raised when deployment cannot proceed without risking unmanaged data."""
 
@@ -70,8 +87,10 @@ def _hash_file(path: Path) -> str:
 def _hash_tree(path: Path) -> str:
     digest = hashlib.sha256()
     for child in sorted(path.rglob("*")):
-        relative = child.relative_to(path).as_posix().encode()
-        digest.update(relative)
+        relative_path = child.relative_to(path)
+        if "__pycache__" in relative_path.parts or child.suffix in {".pyc", ".pyo"}:
+            continue
+        digest.update(relative_path.as_posix().encode())
         if child.is_dir():
             digest.update(b"\0directory\0")
         else:
@@ -458,7 +477,12 @@ def _atomic_replace_tree(source: Path, destination: Path) -> None:
     )
     backup = destination.parent / f".{destination.name}.previous"
     shutil.rmtree(temporary)
-    shutil.copytree(source, temporary, copy_function=shutil.copy2)
+    shutil.copytree(
+        source,
+        temporary,
+        copy_function=shutil.copy2,
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+    )
     try:
         if destination.exists():
             if backup.exists():
@@ -495,15 +519,20 @@ def _resolve_config_home(source_root: Path, config_home: Path) -> Path:
     return resolved_config_home
 
 
+def _application(name: str) -> Application:
+    try:
+        return APPLICATIONS[name]
+    except KeyError:
+        _fail(f"Unsupported application: {name}")
+
+
 def _skills_destination(config_home: Path, application: str) -> Path:
-    if application == "codex":
-        return config_home / "skills"
-    if application == "antigravity":
-        config = config_home / "config"
-        if config.is_symlink():
-            _fail(f"Refusing symlinked configuration directory: {config}")
-        return config / "skills"
-    _fail(f"Unsupported application: {application}")
+    directory = config_home
+    for part in _application(application).skills.parts:
+        directory = directory / part
+        if directory.is_symlink():
+            _fail(f"Refusing symlinked skills destination: {directory}")
+    return directory
 
 
 def purge_skills(
@@ -516,7 +545,7 @@ def purge_skills(
 ) -> tuple[str, ...]:
     config_home = _resolve_config_home(source_root, config_home)
 
-    state_path = config_home / STATE_FILENAME
+    state_path = config_home / _application(application).state_filename
     instructions_hash, managed_skills = _load_state(state_path)
     destination_skills = _skills_destination(config_home, application)
     if destination_skills.is_symlink():
@@ -569,7 +598,7 @@ def _deploy_validated(
     dry_run: bool = False,
     force: bool = False,
 ) -> tuple[str, ...]:
-    state_path = config_home / STATE_FILENAME
+    state_path = config_home / _application(application).state_filename
     previous_instructions_hash, previous_hashes = _load_state(state_path)
     destination_skills = _skills_destination(config_home, application)
     if destination_skills.is_symlink():
@@ -580,26 +609,30 @@ def _deploy_validated(
     source_instructions_hash = _hash_file(instructions)
     actions: list[str] = []
 
-    destination_instructions = config_home / "AGENTS.md"
+    instruction_name = _application(application).instructions
+    destination_instructions = config_home / instruction_name
     if destination_instructions.is_symlink():
         _fail(f"Invalid global instruction destination: {destination_instructions}")
     if not destination_instructions.exists():
-        actions.append("CREATE global AGENTS.md")
+        actions.append(f"CREATE global {instruction_name}")
     elif not destination_instructions.is_file():
         _fail(f"Invalid global instruction destination: {destination_instructions}")
     elif previous_instructions_hash is None and source_instructions_hash == _hash_file(
         destination_instructions
     ):
-        actions.append("ADOPT identical global AGENTS.md")
+        actions.append(f"ADOPT identical global {instruction_name}")
     elif source_instructions_hash != _hash_file(destination_instructions):
         destination_instructions_hash = _hash_file(destination_instructions)
         if previous_instructions_hash is None and not force:
-            _fail("Refusing to overwrite unowned AGENTS.md; rerun with --force")
+            _fail(
+                f"Refusing to overwrite unowned {instruction_name}; rerun with --force"
+            )
         if destination_instructions_hash != previous_instructions_hash and not force:
             _fail(
-                "Refusing to overwrite locally modified AGENTS.md; rerun with --force"
+                f"Refusing to overwrite locally modified {instruction_name}; "
+                "rerun with --force"
             )
-        actions.append("UPDATE global AGENTS.md")
+        actions.append(f"UPDATE global {instruction_name}")
 
     for name, source_hash in source_hashes.items():
         destination = destination_skills / name
@@ -655,7 +688,8 @@ def _deploy_validated(
 
     config_home.mkdir(parents=True, exist_ok=True)
     if any(
-        action in {"CREATE global AGENTS.md", "UPDATE global AGENTS.md"}
+        action
+        in {f"CREATE global {instruction_name}", f"UPDATE global {instruction_name}"}
         for action in actions
     ):
         _atomic_copy_file(instructions, destination_instructions)
@@ -684,7 +718,7 @@ def _deploy_validated(
 
 
 def _configure_compaction_hook(
-    skill: Path | None, config_home: Path, *, dry_run: bool
+    skill: Path | None, config_home: Path, *, application: str, dry_run: bool
 ) -> tuple[str, ...]:
     if skill is None or not (skill / "scripts/compaction.py").is_file():
         return ()
@@ -694,7 +728,7 @@ def _configure_compaction_hook(
         str(skill / "scripts/compaction.py"),
         "configure",
         "--application",
-        "codex",
+        application,
         "--config-home",
         str(config_home),
         "--recovery-script",
@@ -710,12 +744,12 @@ def _configure_compaction_hook(
         _fail(f"Cannot configure compaction recovery: {error}")
     if result.returncode:
         _fail(f"Cannot configure compaction recovery: {result.stderr.strip()}")
-    target = config_home / "hooks.json"
+    target = config_home / ("hooks.json" if application == "codex" else "settings.json")
     if dry_run:
         proposed = json.loads(result.stdout)
         if target.is_file() and json.loads(target.read_text()) == proposed:
             return ()
-    return ("CONFIGURE Codex compaction hook",)
+    return (f"CONFIGURE {application.title()} compaction hook",)
 
 
 def deploy(
@@ -727,35 +761,75 @@ def deploy(
     force: bool = False,
     update_external_skills: bool = False,
 ) -> tuple[str, ...]:
+    return deploy_targets(
+        source_root,
+        [(application, config_home)],
+        dry_run=dry_run,
+        force=force,
+        update_external_skills=update_external_skills,
+    )
+
+
+def deploy_targets(
+    source_root: Path,
+    targets: Sequence[tuple[str, Path]],
+    *,
+    dry_run: bool = False,
+    force: bool = False,
+    update_external_skills: bool = False,
+) -> tuple[str, ...]:
     source_root = source_root.resolve()
-    config_home = _resolve_config_home(source_root, config_home)
+    resolved = [(app, _resolve_config_home(source_root, home)) for app, home in targets]
     with _external_skill_sources(
         source_root,
         update=update_external_skills,
         dry_run=dry_run,
     ) as (external_skills, external_actions):
         instructions, source_skills = _validate_sources(source_root, external_skills)
-        hook_actions = (
-            _configure_compaction_hook(
-                source_skills.get("work-system"), config_home, dry_run=True
+        actions = list(external_actions)
+        hooks: list[tuple[str, Path]] = []
+        for app, home in resolved:
+            hook_actions = (
+                _configure_compaction_hook(
+                    source_skills.get("work-system"),
+                    home,
+                    application=app,
+                    dry_run=True,
+                )
+                if app in {"codex", "claude"}
+                else ()
             )
-            if application == "codex"
-            else ()
-        )
-        deployment_actions = _deploy_validated(
-            source_root,
-            config_home,
-            instructions,
-            source_skills,
-            application=application,
-            dry_run=dry_run,
-            force=force,
-        )
-        if hook_actions and not dry_run:
-            _configure_compaction_hook(
-                source_skills.get("work-system"), config_home, dry_run=False
+            changes = _deploy_validated(
+                source_root,
+                home,
+                instructions,
+                source_skills,
+                application=app,
+                dry_run=True,
+                force=force,
             )
-        return external_actions + deployment_actions + hook_actions
+            prefix = f"{app}: " if len(resolved) > 1 else ""
+            actions.extend(prefix + action for action in (*changes, *hook_actions))
+            if hook_actions:
+                hooks.append((app, home))
+        if not dry_run:
+            for app, home in resolved:
+                _deploy_validated(
+                    source_root,
+                    home,
+                    instructions,
+                    source_skills,
+                    application=app,
+                    force=force,
+                )
+            for app, home in hooks:
+                _configure_compaction_hook(
+                    source_skills.get("work-system"),
+                    home,
+                    application=app,
+                    dry_run=False,
+                )
+        return tuple(actions)
 
 
 def _parse_args(arguments: Sequence[str]) -> argparse.Namespace:
@@ -767,15 +841,27 @@ def _parse_args(arguments: Sequence[str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--application",
-        choices=("codex", "antigravity"),
-        default="codex",
-        help="Deployment target (default: codex).",
+        choices=("all", *APPLICATIONS),
+        default="all",
+        help="Deployment target (default: all supported applications).",
     )
     parser.add_argument(
         "--gemini-home",
         type=Path,
         default=Path.home() / ".gemini",
-        help="Global Antigravity configuration directory (default: ~/.gemini).",
+        help=(
+            "Global Gemini and Antigravity configuration directory "
+            "(default: ~/.gemini)."
+        ),
+    )
+    parser.add_argument(
+        "--claude-home",
+        type=Path,
+        default=Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude")),
+        help=(
+            "Claude Code configuration directory "
+            "(default: CLAUDE_CONFIG_DIR or ~/.claude)."
+        ),
     )
     parser.add_argument(
         "--codex-home",
@@ -795,7 +881,7 @@ def _parse_args(arguments: Sequence[str]) -> argparse.Namespace:
     mode.add_argument(
         "--purge-skills",
         action="store_true",
-        help="Remove repository-managed skills without removing global AGENTS.md.",
+        help="Remove repository-managed skills without removing global instructions.",
     )
     mode.add_argument(
         "--update-external-skills",
@@ -816,23 +902,39 @@ def main(
     options = _parse_args(sys.argv[1:] if arguments is None else arguments)
     if repository_root is None:
         repository_root = Path(__file__).resolve().parents[1]
-    config_home = (
-        options.codex_home if options.application == "codex" else options.gemini_home
+    homes = {
+        "codex": options.codex_home,
+        "claude": options.claude_home,
+        "gemini": options.gemini_home,
+        "antigravity": options.gemini_home,
+    }
+    applications = (
+        list(APPLICATIONS) if options.application == "all" else [options.application]
     )
+    targets = [(app, homes[app]) for app in applications]
     try:
         if options.purge_skills:
-            actions = purge_skills(
-                repository_root,
-                config_home,
-                application=options.application,
-                dry_run=options.dry_run,
-                force=options.force,
-            )
+            collected: list[str] = []
+            for app, home in targets:
+                changes = purge_skills(
+                    repository_root,
+                    home,
+                    application=app,
+                    dry_run=True,
+                    force=options.force,
+                )
+                prefix = f"{app}: " if len(targets) > 1 else ""
+                collected.extend(prefix + change for change in changes)
+            if not options.dry_run:
+                for app, home in targets:
+                    purge_skills(
+                        repository_root, home, application=app, force=options.force
+                    )
+            actions = tuple(collected)
         else:
-            actions = deploy(
+            actions = deploy_targets(
                 repository_root,
-                config_home,
-                application=options.application,
+                targets,
                 dry_run=options.dry_run,
                 force=options.force,
                 update_external_skills=options.update_external_skills,
@@ -844,7 +946,7 @@ def main(
         message = (
             "No repository-managed skills are installed."
             if options.purge_skills
-            else f"{options.application.title()} workflow is already current."
+            else "Selected agent configurations are already current."
         )
         print(message)
         return 0

@@ -6,38 +6,58 @@ Run the deployment script from the repository root:
 uv run python scripts/deploy.py
 ```
 
-The script copies `config/global-agents.md`, the skills under `skills/`, and the
-skills declared in `config/external-skills.json` into the Codex home. It records
-content hashes in `.whitney-workflow-deployment.json` so later runs can update or
-remove only content managed by this repository.
+The default command deploys the guidance in `config/global-agents.md`, the skills under
+`skills/`, and skills declared in `config/external-skills.json` to all supported locations:
+
+| Target | Global instructions | Skills |
+| --- | --- | --- |
+| Codex | `~/.codex/AGENTS.md` | `~/.codex/skills/` |
+| Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills/` |
+| Gemini CLI | `~/.gemini/GEMINI.md` | `~/.gemini/skills/` |
+| Antigravity in T3 Code | `~/.gemini/AGENTS.md` | `~/.gemini/config/skills/` |
+
+These are personal configuration locations, shared across projects. Deployment prepares files
+for Claude and Gemini even when their executables are not installed. It does not install or
+sign in to an agent. The guidance and skills have the same content in each destination.
+Python bytecode caches are excluded from copies and ownership hashes.
+
+Deploy one target with `--application codex`, `--application claude`, `--application gemini`, or
+`--application antigravity`. `--application all` is the default. `--codex-home`, `--claude-home`,
+and `--gemini-home` override the destination directories. Codex also respects `CODEX_HOME`;
+Claude respects `CLAUDE_CONFIG_DIR`. Gemini CLI and Antigravity share `--gemini-home`.
+
+Deployment checks all selected destinations for conflicts before copying files. It records
+content hashes so later runs update or remove only managed content. Each home uses
+`.whitney-workflow-deployment.json`; Gemini CLI uses `.whitney-workflow-deployment-gemini.json`
+to keep its ownership separate from Antigravity in their shared home. Locally edited or unowned
+files require `--force` before replacement. `--dry-run` previews changes without writing them.
 
 Unslop is maintained in `skills/unslop/`. Deployment replaces the previously managed external
 copy with this version. Its upstream attribution and license notice are in
 `skills/unslop/attribution.txt`.
 
+The native personal locations are documented in
+[Claude Code memory](https://code.claude.com/docs/en/memory),
+[Claude Code skills](https://code.claude.com/docs/en/skills),
+[Gemini CLI context](https://geminicli.com/docs/cli/gemini-md/), and
+[Gemini CLI skills](https://geminicli.com/docs/cli/skills/).
+
 ## Gemini in T3 Code
 
 The installed T3 Code build `0.1.12-nightly.20261120.5009` supports Gemini through its
-Antigravity provider. Deploy the same guidance and skills with:
-
-```bash
-uv run python scripts/deploy.py --application antigravity
-```
-
-This copies global instructions to `~/.gemini/AGENTS.md` and skills to
-`~/.gemini/config/skills/`. The installed T3 Code links these into its private Antigravity
-profile. `--gemini-home PATH` selects a different destination for testing; T3 Code itself reads
-from the real `~/.gemini` directory. `--dry-run`, `--force`, and `--purge-skills` use the same
-ownership protections as Codex deployment. The default deployment still targets Codex.
+Antigravity provider. T3 Code links global instructions and skills from the Antigravity
+locations above into its private profile. It reads the real `~/.gemini` directory, so a
+`--gemini-home` override is useful for isolated deployment checks rather than changing where
+T3 Code looks.
 
 In T3 Code Settings, add or enable Antigravity, install it if prompted, and sign in with your
 Google account or select Gemini API key authentication. Select a Gemini model for the thread.
 Provider installation and authentication are separate from deploying this repository's files.
 
-Work-system supports manual workflow recovery in Antigravity. If the navigator cannot detect a
-conversation ID, use `--conversation <id>` with a unique, stable ID for the thread, as described
-in its skill instructions. Subsequent commands preserve that argument. Automatic compaction
-hook setup currently targets Codex and Claude Code only.
+Work-system supports manual workflow recovery in Gemini and Antigravity. If the navigator
+cannot detect a conversation ID, use `--conversation <id>` with a unique, stable ID for the
+thread, as described in its skill instructions. Subsequent commands preserve that argument.
+Automatic compaction hook setup currently targets Codex and Claude Code only.
 
 ## Repository project records
 
@@ -58,20 +78,18 @@ project or release records do not by themselves prevent otherwise specified rout
 
 ## Compaction recovery
 
-Deployment configures the Codex compaction hook automatically, including when work-system is
-already current. `--dry-run` previews hook setup without writing configuration. Existing hooks
-and settings are preserved. Review and trust the hook through Codex's `/hooks` interface;
-deployment does not bypass trust.
+Deployment configures compaction recovery hooks for both Codex and Claude Code, including
+when their skills are already current. `--dry-run` previews hook setup without writing
+configuration. Existing hooks and settings are preserved. Review and trust the Codex hook
+through its `/hooks` interface; deployment does not bypass trust.
 
-For Claude Code, run the setup command after installing work-system:
+To configure a hook separately after installation:
 
 ```sh
-python3 ~/.codex/skills/work-system/scripts/compaction.py configure --application claude
+python3 ~/.claude/skills/work-system/scripts/compaction.py configure --application claude
 ```
 
-The script can run from another installed work-system directory. It registers that copy's
-recovery command; keep the directory in place. The existing deployment command installs Codex
-skills. Hook setup does not install skills or entry instructions in Claude Code.
+The script registers that installed copy's recovery command; keep the directory in place.
 
 Setup preserves other hooks and settings. Add `--dry-run` to inspect the proposed configuration,
 or `--config-home PATH` to select another application home. Codex writes `hooks.json` under
@@ -131,7 +149,7 @@ uv run python scripts/deploy.py --update-external-skills
 
 This leaves each updated submodule revision as a repository change. Review and
 commit that change to make the update reproducible in other clones. Add
-`--dry-run` to inspect an update without changing the submodule or Codex home.
+`--dry-run` to inspect an update without changing the submodule or deployment destinations.
 
 The deployment script will not overwrite an unowned or locally modified skill.
 Use `--force` when intentionally replacing one, including the first deployment

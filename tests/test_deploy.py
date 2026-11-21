@@ -117,6 +117,97 @@ class DeployTests(unittest.TestCase):
             deploy(self.source_root, home, application="antigravity")
         self.assertEqual(installed.read_text(), "local edit")
 
+    def all_target_arguments(self) -> list[str]:
+        return [
+            "--codex-home",
+            str(self.codex_home),
+            "--claude-home",
+            str(self.codex_home.with_name("claude-home")),
+            "--gemini-home",
+            str(self.codex_home.with_name("gemini-home")),
+        ]
+
+    def test_default_deployment_covers_all_native_locations(self) -> None:
+        self.add_work_system()
+        arguments = self.all_target_arguments()
+        with redirect_stdout(StringIO()):
+            self.assertEqual(
+                main([*arguments, "--dry-run"], repository_root=self.source_root), 0
+            )
+        self.assertFalse(self.codex_home.exists())
+        with redirect_stdout(StringIO()):
+            self.assertEqual(main(arguments, repository_root=self.source_root), 0)
+        homes = self.codex_home.parent
+        for path in (
+            "codex-home/AGENTS.md",
+            "claude-home/CLAUDE.md",
+            "gemini-home/GEMINI.md",
+            "gemini-home/AGENTS.md",
+        ):
+            self.assertEqual((homes / path).read_text(), "global instructions\n")
+        for path in (
+            "codex-home/skills",
+            "claude-home/skills",
+            "gemini-home/skills",
+            "gemini-home/config/skills",
+        ):
+            self.assertTrue((homes / path / "work-system/SKILL.md").is_file())
+        hook = json.loads((homes / "claude-home/settings.json").read_text())
+        command = shlex.split(hook["hooks"]["SessionStart"][0]["hooks"][0]["command"])
+        self.assertEqual(
+            Path(command[1]),
+            homes / "claude-home/skills/work-system/scripts/compaction.py",
+        )
+        with redirect_stdout(StringIO()):
+            self.assertEqual(
+                main([*arguments, "--purge-skills"], repository_root=self.source_root),
+                0,
+            )
+        for path in (
+            "codex-home/skills",
+            "claude-home/skills",
+            "gemini-home/skills",
+            "gemini-home/config/skills",
+        ):
+            self.assertFalse((homes / path / "alpha").exists())
+        self.assertTrue((homes / "gemini-home/GEMINI.md").is_file())
+
+    def test_all_targets_are_checked_before_deployment_writes(self) -> None:
+        gemini = self.codex_home.with_name("gemini-home")
+        gemini.mkdir()
+        (gemini / "GEMINI.md").write_text("personal instructions")
+        from contextlib import redirect_stderr
+
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            result = main(self.all_target_arguments(), repository_root=self.source_root)
+        self.assertEqual(result, 1)
+        self.assertFalse(self.codex_home.exists())
+        self.assertEqual((gemini / "GEMINI.md").read_text(), "personal instructions")
+
+    def test_gemini_and_antigravity_ownership_are_independent(self) -> None:
+        home = self.codex_home.with_name("gemini-home")
+        deploy(self.source_root, home, application="antigravity")
+        deploy(self.source_root, home, application="gemini")
+        purge_skills(self.source_root, home, application="gemini")
+        self.assertTrue((home / "config/skills/alpha/SKILL.md").is_file())
+        self.assertEqual(deploy(self.source_root, home, application="antigravity"), ())
+        self.assertTrue((home / "GEMINI.md").is_file())
+
+    def test_runtime_bytecode_does_not_block_skill_updates(self) -> None:
+        deploy(self.source_root, self.codex_home)
+        cache = self.codex_home / "skills/alpha/__pycache__"
+        cache.mkdir()
+        (cache / "module.cpython-310.pyc").write_bytes(b"runtime cache")
+        (self.source_root / "skills/alpha/SKILL.md").write_text(
+            "---\nname: alpha\ndescription: Test.\n---\nUpdated skill\n"
+        )
+        actions = deploy(self.source_root, self.codex_home)
+        self.assertIn("UPDATE skill alpha", actions)
+        self.assertIn(
+            "Updated skill", (self.codex_home / "skills/alpha/SKILL.md").read_text()
+        )
+        self.assertFalse(cache.exists())
+
     def add_work_system(self) -> None:
         shutil.copytree(
             REPO_ROOT / "skills/work-system",
@@ -686,7 +777,7 @@ class DeployTests(unittest.TestCase):
 
         with redirect_stdout(output):
             return_code = main(
-                ["--codex-home", str(self.codex_home)],
+                ["--application", "codex", "--codex-home", str(self.codex_home)],
                 repository_root=self.source_root,
             )
 
@@ -765,6 +856,8 @@ class DeployTests(unittest.TestCase):
             [
                 sys.executable,
                 str(REPO_ROOT / "scripts" / "deploy.py"),
+                "--application",
+                "codex",
                 "--codex-home",
                 str(self.codex_home),
                 "--purge-skills",
