@@ -118,8 +118,16 @@ def recover(
     if not cwd.is_absolute() or not cwd.is_dir():
         raise ValueError("Hook cwd must be an existing absolute directory.")
     environment = dict(os.environ)
-    environment.pop("CODEX_THREAD_ID", None)
-    environment.pop("CLAUDE_CODE_SESSION_ID", None)
+    for variable in (
+        "CODEX_THREAD_ID",
+        "CLAUDE_CODE_SESSION_ID",
+        "ANTIGRAVITY_CONVERSATION_ID",
+        "ANTIGRAVITY_AGENT",
+        "GEMINI_HOME",
+        "T3CODE_THREAD_ID",
+        "WORK_SYSTEM_STATE_DIR",
+    ):
+        environment.pop(variable, None)
     if application == "codex":
         environment.update(CODEX_HOME=str(home), CODEX_THREAD_ID=identifier)
     else:

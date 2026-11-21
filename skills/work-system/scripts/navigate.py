@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Load repository workflow guidance for the project's selected provider."""
 
 from __future__ import annotations
 
@@ -431,6 +430,8 @@ def run(arguments: list[str]) -> str:
         )
     try:
         return run_saved(args, provider, settings)
+    except sessions.ConversationIdError:
+        raise
     except (core.NavigationError, OSError) as error:
         if args.command != "resume":
             raise
@@ -588,7 +589,6 @@ def run_saved(
 def main() -> int:
     try:
         output = run(sys.argv[1:])
-        # Route commands emitted by the shared engine back through this wrapper.
         print(
             output.replace(
                 str(Path(core.__file__).resolve()), str(Path(__file__).resolve())

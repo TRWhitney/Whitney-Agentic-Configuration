@@ -23,8 +23,26 @@ class WorkflowSessionTests(unittest.TestCase):
         self.root.mkdir()
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         self.codex_home = self.directory / "codex-home"
+        clean_env = {
+            key: value
+            for key, value in os.environ.items()
+            if key
+            not in {
+                "CODEX_HOME",
+                "CODEX_THREAD_ID",
+                "CODEX_SESSION_ID",
+                "CLAUDE_CONFIG_DIR",
+                "CLAUDE_CODE_SESSION_ID",
+                "ANTIGRAVITY_CONVERSATION_ID",
+                "ANTIGRAVITY_AGENT",
+                "GEMINI_HOME",
+                "T3CODE_THREAD_ID",
+                "WORK_SYSTEM_STATE_DIR",
+                "XDG_STATE_HOME",
+            }
+        }
         self.environment = {
-            **os.environ,
+            **clean_env,
             "CODEX_HOME": str(self.codex_home),
             "CODEX_THREAD_ID": "conversation-one",
             "CODEX_SESSION_ID": "shared-session",
@@ -406,10 +424,67 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
         self.run_nav("start", "novel-work")
         original = self.progress()
         self.environment.pop("CODEX_THREAD_ID")
-        self.assertIn("--conversation", self.run_nav("resume", success=False))
+        error = self.run_nav("resume", success=False)
+        self.assertIn("--conversation", error)
+        self.assertNotIn("Leave the damaged state unchanged", error)
+        self.assertNotIn("Work-record guidance", error)
         self.run_nav("start", "question", success=False)
         self.assertEqual(self.progress(), original)
         self.assertFalse(self.path("shared-session").exists())
+
+    def test_antigravity_conversation_id_uses_gemini_state_home(self) -> None:
+        self.environment.pop("CODEX_THREAD_ID")
+        self.environment.pop("CODEX_HOME")
+        gemini_home = self.directory / "gemini-home"
+        self.environment["GEMINI_HOME"] = str(gemini_home)
+        self.environment["ANTIGRAVITY_CONVERSATION_ID"] = "agy-thread-1"
+        self.environment["HOME"] = str(self.directory)
+        self.environment["USERPROFILE"] = str(self.directory)
+        self.run_nav("start", "question")
+        filename = hashlib.sha256(b"agy-thread-1").hexdigest() + ".json"
+        expected = gemini_home / "work-system/state" / filename
+        self.assertEqual(
+            json.loads(expected.read_text()),
+            {"workflow": "question", "state": "discovery"},
+        )
+        self.assertFalse((self.directory / ".codex").exists())
+
+    def test_antigravity_defaults_to_dot_gemini_without_gemini_home(self) -> None:
+        self.environment.pop("CODEX_THREAD_ID")
+        self.environment.pop("CODEX_HOME")
+        self.environment["ANTIGRAVITY_CONVERSATION_ID"] = "agy-default"
+        self.environment["HOME"] = str(self.directory)
+        self.environment["USERPROFILE"] = str(self.directory)
+        self.run_nav("start", "question")
+        filename = hashlib.sha256(b"agy-default").hexdigest() + ".json"
+        expected = self.directory / ".gemini/work-system/state" / filename
+        self.assertTrue(expected.is_file())
+        self.assertFalse((self.directory / ".codex").exists())
+
+    def test_t3code_thread_id_acts_as_fallback_and_generic_state_avoids_codex(
+        self,
+    ) -> None:
+        self.environment.pop("CODEX_THREAD_ID")
+        self.environment.pop("CODEX_HOME")
+        xdg_state = self.directory / "xdg-state"
+        self.environment["XDG_STATE_HOME"] = str(xdg_state)
+        self.environment["HOME"] = str(self.directory)
+        self.environment["USERPROFILE"] = str(self.directory)
+        self.environment["T3CODE_THREAD_ID"] = "t3-thread-9"
+        self.run_nav("start", "question")
+        filename = hashlib.sha256(b"t3-thread-9").hexdigest() + ".json"
+        expected = xdg_state / "work-system/state" / filename
+        self.assertEqual(
+            json.loads(expected.read_text()),
+            {"workflow": "question", "state": "discovery"},
+        )
+        self.assertFalse((self.directory / ".codex").exists())
+
+    def test_provider_thread_id_takes_precedence_over_t3code_thread_id(self) -> None:
+        self.environment["T3CODE_THREAD_ID"] = "t3-outer"
+        self.run_nav("start", "question")
+        self.assertTrue(self.path("conversation-one").is_file())
+        self.assertFalse(self.path("t3-outer").exists())
 
     def test_explicit_conversation_id_is_kept_in_continuation_commands(self) -> None:
         self.environment.pop("CODEX_THREAD_ID")

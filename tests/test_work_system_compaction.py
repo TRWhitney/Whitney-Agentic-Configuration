@@ -26,7 +26,16 @@ class CompactionRecoveryTests(unittest.TestCase):
         self.environment = {
             key: value
             for key, value in os.environ.items()
-            if key not in {"CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID"}
+            if key
+            not in {
+                "CODEX_THREAD_ID",
+                "CLAUDE_CODE_SESSION_ID",
+                "ANTIGRAVITY_CONVERSATION_ID",
+                "ANTIGRAVITY_AGENT",
+                "GEMINI_HOME",
+                "T3CODE_THREAD_ID",
+                "WORK_SYSTEM_STATE_DIR",
+            }
         }
 
     def command(
@@ -90,7 +99,6 @@ class CompactionRecoveryTests(unittest.TestCase):
                 )
                 path = self.seed(application, application + "-one", record)
                 before = path.read_bytes()
-                # The event selects recovery despite an inherited conversation ID.
                 self.environment["CODEX_THREAD_ID"] = "unrelated-conversation"
                 output = self.recover(application, application + "-one")
                 context = output["hookSpecificOutput"]

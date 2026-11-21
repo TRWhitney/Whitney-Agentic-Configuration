@@ -1,5 +1,3 @@
-"""Save workflow state and commits separately for each conversation."""
-
 from __future__ import annotations
 
 import hashlib
@@ -14,6 +12,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import navigation as core
+
+
+class ConversationIdError(core.NavigationError):
+    pass
 
 
 @dataclass
@@ -31,24 +33,60 @@ def conversation_id(identifier: str | None) -> str:
         else (
             os.environ.get("CODEX_THREAD_ID")
             or os.environ.get("CLAUDE_CODE_SESSION_ID")
+            or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+            or os.environ.get("T3CODE_THREAD_ID")
         )
     )
     if value is None:
-        raise core.NavigationError(
+        raise ConversationIdError(
             "Conversation ID unavailable. Supply --conversation <id>."
         )
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", value):
-        raise core.NavigationError("Invalid conversation ID.")
+        raise ConversationIdError("Invalid conversation ID.")
     return value
 
 
+def _inferred_skill_home() -> Path | None:
+    skill_root = Path(__file__).resolve().parents[1]
+    parent = skill_root.parent
+    if parent.name != "skills":
+        return None
+    candidate = (
+        parent.parent.parent if parent.parent.name == "config" else parent.parent
+    )
+    if (candidate / "config" / "global-agents.md").is_file() or (
+        candidate / "pyproject.toml"
+    ).is_file():
+        return None
+    return candidate
+
+
 def location() -> Path:
-    if os.environ.get("CLAUDE_CODE_SESSION_ID") and not os.environ.get(
-        "CODEX_THREAD_ID"
-    ):
-        home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
-    else:
+    explicit_state = os.environ.get("WORK_SYSTEM_STATE_DIR")
+    if explicit_state:
+        return Path(explicit_state).expanduser().resolve()
+    if os.environ.get("CODEX_THREAD_ID"):
         home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+    elif os.environ.get("CLAUDE_CODE_SESSION_ID"):
+        home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
+    elif os.environ.get("ANTIGRAVITY_CONVERSATION_ID") or os.environ.get(
+        "ANTIGRAVITY_AGENT"
+    ):
+        home = Path(os.environ.get("GEMINI_HOME", Path.home() / ".gemini"))
+    elif os.environ.get("CODEX_HOME"):
+        home = Path(os.environ["CODEX_HOME"])
+    elif os.environ.get("CLAUDE_CONFIG_DIR"):
+        home = Path(os.environ["CLAUDE_CONFIG_DIR"])
+    elif os.environ.get("GEMINI_HOME"):
+        home = Path(os.environ["GEMINI_HOME"])
+    else:
+        inferred = _inferred_skill_home()
+        if inferred is not None:
+            home = inferred
+        else:
+            xdg = os.environ.get("XDG_STATE_HOME")
+            base = Path(xdg) if xdg else Path.home() / ".local" / "state"
+            return base.expanduser().resolve() / "work-system" / "state"
     return home.expanduser().resolve() / "work-system" / "state"
 
 
