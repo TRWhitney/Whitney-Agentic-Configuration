@@ -1,0 +1,44 @@
+# Work-system process improvements
+
+## Destination
+
+Adopt the selected high-value engineering practices from `mattpocock/skills` and
+`backnotprop/pstack` into `work-system` while keeping instructions lean, state-bounded, and backed
+by behavioral evals. Discuss each item before implementing it.
+
+## Notes
+
+[Work record](../../../.work/process-improvements/status.md) and
+[specification](../../../.work/process-improvements/spec.md).
+
+## Decisions so far
+
+- [Scope and sequencing](../../../.work/process-improvements/spec.md#scope): Adopt items 1 through
+  7 sequentially, discussing each remaining item before implementing it, and start with item 1.
+- [Mutation check for regression tests](../../../.work/process-improvements/spec.md#1-forced-mutation-check-for-regression-tests):
+  Add temporary mutation verification to `testing.md` and `validate-recurrence-prevention.md`
+  without weakening red-before-green for behavior-changing work.
+
+## Not yet specified
+
+- Code-level diff tightening and subtract-before-you-add (item 2: `implementation.md` and the
+  engineering axis of `review.md`; discuss exact scope and review criteria before specifying)
+- Keep-or-revert iterative optimization loop / hillclimb (item 3: `performance.md` single-variable
+  loop, temporary decision log, and stop criteria; discuss before specifying)
+- Separating "how it works" from "why it is this way" (item 4: `discovery.md` runtime mechanics
+  versus commit/issue/ADR archaeology; discuss before specifying)
+- Post-effort retrospective and environment hardening (item 5: optional retro procedure paired with
+  agent-facing documentation guidance; discuss trigger, scope, and outputs before specifying)
+- PR babysitting and landing procedure (item 6: review triage, CI failure vs. flake diagnosis,
+  merge readiness, and escalation rules; discuss before specifying)
+- Cross-thread and cross-provider handoff (item 7: lightweight handoff format for `fix`, `tweak`,
+  `question`, and cross-provider continuation; discuss before specifying)
+
+## Out of scope
+
+- Competitive parallel design or implementation bake-off / arena (item 8): Deferred; Whitney wants
+  this in a different form later.
+- One-shot repository onboarding (item 9): Deferred; Whitney wants this as its own workflow later
+  on the back burner.
+- Upstream `pstack` standalone skill sprawl, principle-citation narration, autonomous overnight
+  loops, formal-verification skills, and `mattpocock/skills` `/ask-matt` or fixed label taxonomies.
