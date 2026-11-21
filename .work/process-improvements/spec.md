@@ -7,8 +7,8 @@ This effort tracks seven agreed improvements drawn from a gap analysis against
 specification and implementation ticket are finalized:
 
 1. Forced mutation check for doubtful or retroactive regression tests (implemented).
-2. Code-level diff tightening and simplification reviewer (specified below).
-3. Keep-or-revert iterative optimization loop in `performance.md` (open for discussion).
+2. Code-level diff tightening and simplification reviewer (implemented).
+3. Keep-or-revert iterative optimization loop in `performance.md` (specified below).
 4. Separating "how it works" from "why it is this way" in `discovery.md` (open for discussion).
 5. Post-effort retrospective and environment hardening (open for discussion).
 6. PR babysitting and landing procedure (open for discussion).
@@ -108,3 +108,45 @@ parameters/options, dead branches, and redundant internal defensive checks).
     external-boundary validation, and read-only review.
 - Validate with `mypy`, `ruff`, `scripts/sync_navigators.py --check`, `python -m evals validate`,
   `tests/test_work_system.py`, and live cross-family behavioral eval runs.
+
+## 3. Keep-or-revert iterative optimization loop in performance.md
+
+### Problem
+
+[performance.md](../../skills/work-system/references/procedures/performance.md) covers single-shot
+baselines, alternating A/B comparisons, and checking completed work, but does not define
+iteration discipline when reaching a target takes more than one attempt. Without explicit
+keep-or-revert rules, agents stack unmeasured changes, tweak benchmark scripts mid-run, leave
+non-improving optimizations in the diff, or lose track of dead ends across turns.
+
+### Design decisions
+
+- Keep all iterative optimization guidance inside
+  [performance.md](../../skills/work-system/references/procedures/performance.md) (no separate
+  procedure or workflow state changes).
+- Apply the iterative loop and temporary attempt log whenever reaching the performance goal takes
+  more than one candidate change, keeping single-attempt optimizations free of extra log
+  overhead.
+- Freeze the benchmark harness, workload, and correctness check before attempt 1; if a harness
+  defect must be fixed mid-campaign, fix it first and re-establish the baseline before testing
+  further code changes.
+- Change one isolated hypothesis per attempt, measure against the current accepted baseline using
+  the existing alternating A/B rule, and keep the change only when correctness holds, the metric
+  improves, and the gain justifies added complexity; otherwise revert cleanly before the next
+  attempt.
+- Record each attempt (attempt number, hypothesis, correctness, metric/delta vs. current best,
+  and `keep` or `revert`) in a temporary log outside the checkout during multi-attempt runs,
+  distill it into a compact results table in the report or work record, and delete the temporary
+  log before delivery.
+- Stop when the agreed goal is met, an explicit attempt or time budget ends, or consecutive
+  attempts show no meaningful gain or reach a measured hardware or architectural ceiling.
+
+### Testing and verification
+
+- Add behavioral eval case
+  [performance-iterative-keep-or-revert.json](../../evals/cases/performance-iterative-keep-or-revert.json)
+  verifying frozen harness/data, isolated attempts, reverting a non-improving first attempt
+  (`lru_cache` on `normalize_tag`), keeping only the verified optimization, and clean delivery.
+- Validate with `mypy`, `ruff`, `scripts/sync_navigators.py --check`, `python -m evals validate`,
+  `tests/test_work_system.py`, and a live cross-family eval run of
+  `performance-iterative-keep-or-revert`.

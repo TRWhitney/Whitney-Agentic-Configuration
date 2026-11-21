@@ -55,6 +55,33 @@ behavior permits. Consider concurrency or a cheaper implementation after those o
 Measure each attempt against the baseline while preserving required behavior. Stop when the
 agreed goal is met.
 
+### Iterate with keep-or-revert discipline
+
+When reaching the performance goal takes more than one candidate change, run isolated attempts
+rather than stacking unmeasured edits:
+
+- **Freeze the measurement first:** Lock the benchmark harness, workload, and correctness check
+  before attempt 1 and use them unchanged across attempts. If you discover a defect in the
+  harness or workload mid-run, fix it first and re-establish the baseline before testing further
+  code changes.
+- **Test one hypothesis per attempt:** Change one isolated optimization at a time and compare it
+  against the current accepted baseline using the alternating A/B rule above. Do not stack an
+  unmeasured follow-up change on top of an unverified edit.
+- **Keep or revert cleanly:** Keep an attempt only when correctness holds, the measured metric
+  improves over the current accepted baseline, and the gain justifies any added complexity.
+  Otherwise revert the attempt cleanly before testing the next hypothesis so non-improving edits
+  do not accumulate in the diff.
+- **Log multi-attempt runs outside the checkout:** Record each attempt in a temporary log outside
+  the repository checkout with the attempt number, single hypothesis, correctness check, metric
+  and delta against the current accepted baseline, and `keep` or `revert` verdict. Before
+  delivery, distill the attempts into a compact results table in the report or work record and
+  delete the temporary log under the existing evidence retention rules. Single-attempt changes
+  that meet the goal on the first try do not need an external attempt log.
+- **Stop explicitly:** Stop when the agreed performance goal is met, an explicit attempt or time
+  budget ends, or consecutive attempts show no meaningful gain or reach a measured hardware or
+  architectural ceiling. Report the best kept result and explain why further gains require a
+  different approach.
+
 When checking a completed change, reproduce the claimed comparison and check the agreed
 requirement under its stated conditions. A faster internal helper does not establish that the
 complete operation improved. Distinguish a measured difference from an explanation of its cause,
@@ -73,8 +100,10 @@ be checked. Identify the missing evidence.
 
 Report supporting measurements with units, run counts and variation, completed work and errors,
 and relevant conditions. For a change, include the baseline, result after the change, and
-difference. Distinguish confirmed causes from hypotheses and state whether any agreed target
-was demonstrated.
+difference. For multi-attempt optimizations, include a compact table summarizing each attempt's
+hypothesis, correctness check, measurement and difference against the current baseline, and
+`keep` or `revert` verdict. Distinguish confirmed causes from hypotheses and state whether any
+agreed target was demonstrated.
 
 Preserve reusable measurement commands or scripts and concise findings in the existing record.
 Keep raw captures outside the checkout through inspection and required review, then delete them

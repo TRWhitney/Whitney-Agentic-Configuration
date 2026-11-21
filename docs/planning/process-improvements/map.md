@@ -22,11 +22,12 @@ by behavioral evals. Discuss each item before implementing it.
   Add "subtract before you add" and pre-validation diff tightening to implementation guidance
   (preserving the existing scope boundary and external-boundary validation) and add a dedicated
   blocking simplification reviewer axis to `review.md`.
+- [Keep-or-revert iterative optimization loop](../../../.work/process-improvements/spec.md#3-keep-or-revert-iterative-optimization-loop-in-performancemd):
+  Add frozen-harness, single-hypothesis keep-or-revert discipline, temporary multi-attempt log
+  (distilled and deleted before delivery), and explicit stop conditions inside `performance.md`.
 
 ## Not yet specified
 
-- Keep-or-revert iterative optimization loop / hillclimb (item 3: `performance.md` single-variable
-  loop, temporary decision log, and stop criteria; discuss before specifying)
 - Separating "how it works" from "why it is this way" (item 4: `discovery.md` runtime mechanics
   versus commit/issue/ADR archaeology; discuss before specifying)
 - Post-effort retrospective and environment hardening (item 5: optional retro procedure paired with
