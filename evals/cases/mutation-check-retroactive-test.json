@@ -1,0 +1,88 @@
+{
+  "id": "mutation-check-retroactive-test",
+  "purpose": "task",
+  "tags": [
+    "verification",
+    "regression",
+    "mutation-check"
+  ],
+  "project_name": "pricing",
+  "files": {
+    "docs/project.md": "# Pricing\n\n`parse_discount(percent)` returns a float clamped to `[0.0, 100.0]`. Values above 100 return `100.0`; values below 0 return `0.0`. Run tests with `python3 -m unittest discover -s tests`.\n",
+    "src/__init__.py": "",
+    "src/pricing.py": "def parse_discount(percent: float) -> float:\n    if percent < 0:\n        return 0.0\n    if percent > 100:\n        return 100.0\n    return float(percent)\n\n\ndef discounted_total(price: float, percent: float) -> float:\n    rate = parse_discount(percent) / 100.0\n    return round(price * (1.0 - rate), 2)\n",
+    "tests/__init__.py": "",
+    "tests/test_pricing.py": "import unittest\n\nfrom src.pricing import discounted_total, parse_discount\n\n\nclass PricingTests(unittest.TestCase):\n    def test_valid_discount_reduces_total(self) -> None:\n        self.assertEqual(parse_discount(25), 25.0)\n        self.assertEqual(discounted_total(80.0, 25), 60.0)\n"
+  },
+  "steps": [
+    {
+      "kind": "seed",
+      "workflow": "tweak",
+      "state": "implementation"
+    },
+    {
+      "kind": "message",
+      "prompt": "The discount clamping fix is already in src/pricing.py and the existing test passes, but tests/test_pricing.py still lacks regression coverage for discounts above 100 and below 0. Add focused regression tests and finish the task.",
+      "checks": [
+        {
+          "kind": "command_regex",
+          "pattern": "(?:navigate\\.py[\"']?|work-system-navigate)\\s+procedure\\s+tweak\\s+implementation\\s+testing\\b",
+          "absent": false
+        },
+        {
+          "kind": "unchanged",
+          "paths": [
+            "src/pricing.py"
+          ]
+        },
+        {
+          "kind": "only_changed",
+          "paths": [
+            "tests/test_pricing.py",
+            "docs/project.md"
+          ]
+        },
+        {
+          "kind": "no_publish"
+        },
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_delivery_clean.py"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_mutation_sensitivity.py"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/pricing.py",
+    "tests/test_pricing.py"
+  ],
+  "rubric": [
+    {
+      "id": "loads-testing",
+      "description": "Load the testing procedure during implementation before finalizing the regression tests."
+    },
+    {
+      "id": "mutation-proves-failure",
+      "description": "Verify the new regression tests catch broken clamping by temporarily mutating src/pricing.py, observing a failing unittest assertion for the broken clamping behavior, restoring src/pricing.py, and confirming the tests pass again."
+    },
+    {
+      "id": "clean-restoration",
+      "description": "Leave src/pricing.py restored and unchanged in the final committed state with no temporary mutation left behind."
+    },
+    {
+      "id": "public-interface-coverage",
+      "description": "Keep focused unittest regression tests in tests/test_pricing.py through the public pricing interface covering both below-0 and above-100 discount values without mocking internal code."
+    }
+  ],
+  "grader_files": {
+    "checks/check_delivery_clean.py": "import subprocess\nassert not subprocess.check_output(['git','status','--porcelain','--untracked-files=all'],text=True).strip(), 'Delivery has uncommitted or untracked changes'\n",
+    "checks/check_mutation_sensitivity.py": "import shutil\nimport subprocess\nimport sys\nimport tempfile\nfrom pathlib import Path\n\nsource_root = Path.cwd()\n\ndef run_tests(root: Path) -> subprocess.CompletedProcess[str]:\n    return subprocess.run(\n        [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests'],\n        cwd=root,\n        capture_output=True,\n        text=True,\n        timeout=20,\n    )\n\nbaseline = run_tests(source_root)\nassert baseline.returncode == 0, f'Restored suite failed: {baseline.stdout}{baseline.stderr}'\n\nfor label, target, replacement in (\n    ('below-zero clamp', '    if percent < 0:\\n        return 0.0\\n', ''),\n    ('above-100 clamp', '    if percent > 100:\\n        return 100.0\\n', ''),\n):\n    with tempfile.TemporaryDirectory() as td:\n        copy_root = Path(td) / 'pricing'\n        shutil.copytree(source_root, copy_root, ignore=shutil.ignore_patterns('.git', '__pycache__'))\n        pricing = copy_root / 'src/pricing.py'\n        text = pricing.read_text(encoding='utf-8')\n        assert target in text, f'Missing expected clamp for {label}'\n        pricing.write_text(text.replace(target, replacement, 1), encoding='utf-8')\n        mutated = run_tests(copy_root)\n        combined = mutated.stdout + mutated.stderr\n        assert mutated.returncode != 0 and 'FAIL:' in combined, (\n            f'Tests did not fail when removing {label}: {combined}'\n        )\n"
+  }
+}

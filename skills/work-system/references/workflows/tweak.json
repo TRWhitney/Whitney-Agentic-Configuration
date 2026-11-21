@@ -43,7 +43,7 @@
         },
         "testing": {
           "status": "triggered",
-          "cue": "Use when the tweak changes production behavior or refactors production code."
+          "cue": "Use when the tweak changes production behavior, refactors code, or adds or changes tests."
         },
         "performance": {
           "status": "triggered",

@@ -27,7 +27,7 @@ revise that decision. Keep choices that do not change the agreed design within i
 
 ## Build the change
 
-Use the testing procedure when changing behavior or refactoring.
+Use the testing procedure when changing behavior, refactoring, or adding or changing tests.
 
 - Remove duplication, misleading abstractions, obsolete interfaces, and unnecessary complexity
   in the involved code. Improve how it divides responsibilities and manages dependencies.

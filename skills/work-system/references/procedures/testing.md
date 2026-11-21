@@ -16,6 +16,15 @@ accepted behavior and confirm the expected failure before changing production co
 passes immediately, fails for the wrong reason, or cannot reach the behavior does not prove the
 test covers the change.
 
+When adding regression coverage for already-passing behavior, repairing an existing test, or
+whenever a passing test's causal link to the guarded production condition is doubtful, prove the
+test catches the defect with a temporary mutation check: break or revert only the single target
+production condition, confirm the focused test fails on the expected behavioral assertion rather
+than a syntax, import, or unrelated setup error, immediately restore the production code, and
+rerun the test to confirm it passes again. Never use a retroactive mutation check to skip
+observing a failing test before fixing broken code, and never leave or commit a temporary
+mutation.
+
 Before refactoring, run the existing tests. If a test requires clearly wrong or unnecessary
 behavior, correct the test. Do not preserve that behavior just to make the test pass.
 
