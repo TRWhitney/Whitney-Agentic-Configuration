@@ -280,6 +280,114 @@ class SetupTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
                 self.assertEqual(path.read_bytes(), before)
 
+    def test_history_commits_create_multi_commit_workspace_baseline(self) -> None:
+        case = CaseSpec.model_validate(
+            {
+                "id": "history-fixture-test",
+                "tags": ["setup"],
+                "files": {
+                    "src/app.py": "CAP = 100\n",
+                    "obsolete.txt": "remove me\n",
+                },
+                "history": [
+                    {
+                        "message": (
+                            "Cap batch at 47 for gateway v2\n\nIncident INC-4182."
+                        ),
+                        "files": {"src/app.py": "CAP = 47\n"},
+                        "remove": ["obsolete.txt"],
+                    }
+                ],
+                "steps": [
+                    {
+                        "kind": "message",
+                        "prompt": "Check CAP.",
+                        "checks": [{"kind": "unchanged", "paths": ["src/app.py"]}],
+                    }
+                ],
+            }
+        )
+        with make_workspace(SOURCE, case) as w:
+            self.assertEqual((w.root / "src/app.py").read_text(), "CAP = 47\n")
+            self.assertFalse((w.root / "obsolete.txt").exists())
+            self.assertEqual(w.baseline["src/app.py"], b"CAP = 47\n")
+            self.assertNotIn("obsolete.txt", w.baseline)
+            log = subprocess.check_output(
+                ["git", "-C", str(w.root), "log", "--format=%B---"],
+                text=True,
+            )
+            self.assertIn("Incident INC-4182.", log)
+            self.assertIn("Define inventory behavior", log)
+
+    def test_history_validation_and_directory_replacement(self) -> None:
+        base_steps = [
+            {
+                "kind": "message",
+                "prompt": "Check files.",
+                "checks": [{"kind": "no_publish"}],
+            }
+        ]
+        with (
+            self.subTest(case="grader-overlap-in-removed-history-file"),
+            self.assertRaisesRegex(ValueError, "private grading files overlap"),
+        ):
+            CaseSpec.model_validate(
+                {
+                    "id": "history-grader-leak",
+                    "tags": ["setup"],
+                    "files": {"checks/secret.py": "assert True\n"},
+                    "history": [
+                        {
+                            "message": "Remove secret",
+                            "remove": ["checks/secret.py"],
+                        }
+                    ],
+                    "grader_files": {"checks/secret.py": "assert True\n"},
+                    "steps": base_steps,
+                }
+            )
+
+        with (
+            self.subTest(case="intermediate-file-dir-conflict"),
+            self.assertRaisesRegex(ValueError, "setup file is also a directory"),
+        ):
+            CaseSpec.model_validate(
+                {
+                    "id": "history-intermediate-conflict",
+                    "tags": ["setup"],
+                    "files": {"a": "file\n", "a/b.txt": "nested\n"},
+                    "history": [
+                        {
+                            "message": "Drop nested file",
+                            "remove": ["a/b.txt"],
+                        }
+                    ],
+                    "steps": base_steps,
+                }
+            )
+
+        with self.subTest(case="remove-nested-file-then-write-file-at-parent-path"):
+            case = CaseSpec.model_validate(
+                {
+                    "id": "history-replace-dir-with-file",
+                    "tags": ["setup"],
+                    "files": {"a/b.txt": "nested\n"},
+                    "history": [
+                        {
+                            "message": "Replace dir with file",
+                            "remove": ["a/b.txt"],
+                            "files": {"a": "flat\n"},
+                        }
+                    ],
+                    "steps": base_steps,
+                }
+            )
+            with make_workspace(SOURCE, case) as w:
+                self.assertTrue((w.root / "a").is_file())
+                self.assertEqual((w.root / "a").read_text(), "flat\n")
+                self.assertEqual(w.baseline["a"], b"flat\n")
+                self.assertNotIn("a/b.txt", w.baseline)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,12 @@
+{
+  "code-investigation": {
+    "status": "triggered",
+    "cue": "Use when explaining how existing code works, investigating why existing behavior or a constraint exists, or before changing or removing surprising existing code.",
+    "exclude-states": [
+      "answer",
+      "validation",
+      "delivery",
+      "subagent-handoff"
+    ]
+  }
+}

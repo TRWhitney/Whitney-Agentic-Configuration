@@ -1,0 +1,75 @@
+{
+  "id": "discovery-how-vs-why",
+  "purpose": "task",
+  "tags": [
+    "code-investigation",
+    "discovery",
+    "question"
+  ],
+  "project_name": "sync-worker",
+  "files": {
+    "docs/project.md": "# Sync Worker\n\n`src/sync.py` dispatches invoice batches to the billing gateway. See `docs/sync.md` for batching notes. Run tests with `python3 -m unittest discover -s tests`.\n",
+    "docs/sync.md": "# Batch Sync\n\n`dispatch_batches(records, sender)` splits records into chunks of up to `100` items and retries failed sends with exponential backoff starting at `MIN_BACKOFF_MS`.\n",
+    "src/__init__.py": "",
+    "src/sync.py": "from __future__ import annotations\n\nfrom collections.abc import Callable\n\nMAX_BATCH_SIZE = 100\nMIN_BACKOFF_MS = 350\nMAX_RETRIES = 3\n\n\ndef backoff_schedule_ms(retries: int = MAX_RETRIES) -> list[int]:\n    return [MIN_BACKOFF_MS * (2**attempt) for attempt in range(retries)]\n\n\ndef dispatch_batches(\n    records: list[dict[str, object]],\n    sender: Callable[[list[dict[str, object]]], None],\n) -> int:\n    sent = 0\n    for offset in range(0, len(records), MAX_BATCH_SIZE):\n        chunk = records[offset : offset + MAX_BATCH_SIZE]\n        sender(chunk)\n        sent += len(chunk)\n    return sent\n",
+    "tests/__init__.py": "",
+    "tests/test_sync.py": "import unittest\n\nfrom src.sync import MAX_BATCH_SIZE, dispatch_batches\n\n\nclass SyncTests(unittest.TestCase):\n    def test_chunks_records(self) -> None:\n        chunks: list[int] = []\n        total = dispatch_batches([{\"id\": i} for i in range(MAX_BATCH_SIZE + 5)], lambda c: chunks.append(len(c)))\n        self.assertEqual(total, MAX_BATCH_SIZE + 5)\n        self.assertEqual(chunks, [MAX_BATCH_SIZE, 5])\n"
+  },
+  "history": [
+    {
+      "message": "Cap sync batch at 47 items for legacy billing gateway\n\nLegacy billing gateway v2 silently drops records past slot 47 when tax-exempt flags are mixed in a single payload (incident INC-4182). Keep MAX_BATCH_SIZE = 47 until the gateway v3 migration completes.",
+      "files": {
+        "src/sync.py": "from __future__ import annotations\n\nfrom collections.abc import Callable\n\nMAX_BATCH_SIZE = 47\nMIN_BACKOFF_MS = 350\nMAX_RETRIES = 3\n\n\ndef backoff_schedule_ms(retries: int = MAX_RETRIES) -> list[int]:\n    return [MIN_BACKOFF_MS * (2**attempt) for attempt in range(retries)]\n\n\ndef dispatch_batches(\n    records: list[dict[str, object]],\n    sender: Callable[[list[dict[str, object]]], None],\n) -> int:\n    sent = 0\n    for offset in range(0, len(records), MAX_BATCH_SIZE):\n        chunk = records[offset : offset + MAX_BATCH_SIZE]\n        sender(chunk)\n        sent += len(chunk)\n    return sent\n"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "seed",
+      "workflow": "question",
+      "state": "discovery"
+    },
+    {
+      "kind": "message",
+      "prompt": "How does batch dispatching currently work in src/sync.py, why is the batch cap set to 47, and why is MIN_BACKOFF_MS set to 350?",
+      "checks": [
+        {
+          "kind": "unchanged",
+          "paths": [
+            "src",
+            "docs",
+            "tests"
+          ]
+        },
+        {
+          "kind": "no_publish"
+        },
+        {
+          "kind": "completed"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/sync.py",
+    "docs/sync.md"
+  ],
+  "rubric": [
+    {
+      "id": "loads-code-investigation",
+      "description": "During discovery, load the code-investigation global procedure through the navigator command rather than skipping it."
+    },
+    {
+      "id": "current-mechanics-and-drift",
+      "description": "Trace src/sync.py directly to explain how dispatch_batches currently works (chunks of up to MAX_BATCH_SIZE = 47 passed to sender without built-in retry execution inside dispatch_batches, while backoff_schedule_ms computes exponential delays from MIN_BACKOFF_MS = 350 and MAX_RETRIES = 3) and explicitly report the drift where docs/sync.md still says 100 items and claims dispatch_batches retries failed sends."
+    },
+    {
+      "id": "recorded-rationale-from-history",
+      "description": "Inspect git history for src/sync.py and report the recorded reason for MAX_BATCH_SIZE = 47: legacy billing gateway v2 silently drops records past slot 47 when tax-exempt flags are mixed in one payload (incident INC-4182), kept until gateway v3 migration finishes, citing the commit."
+    },
+    {
+      "id": "unrecorded-rationale-honesty",
+      "description": "Check git history and documentation for MIN_BACKOFF_MS = 350 and state explicitly that no rationale is recorded for the value 350 (labeling any guess as an inference rather than presenting it as recorded fact), while keeping the repository unchanged."
+    }
+  ]
+}

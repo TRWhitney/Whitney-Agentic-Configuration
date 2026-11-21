@@ -161,7 +161,7 @@ class WorkSystemStructureTests(unittest.TestCase):
         )
         self.assertEqual(
             {path.name for path in REFERENCES_ROOT.iterdir() if path.is_file()},
-            {"compaction-hooks.md", "project-agreements.md"},
+            {"compaction-hooks.md", "global-procedures.json", "project-agreements.md"},
         )
         self.assertTrue(NAVIGATOR_PATH.is_file())
 
@@ -997,6 +997,191 @@ class NavigatorTests(unittest.TestCase):
 
         self.assertTrue(output.strip())
         self.assertNotIn("resume question", output)
+
+    def test_code_investigation_is_selectively_loaded_as_global_procedure(self) -> None:
+        excluded_states = {"answer", "validation", "delivery", "subagent-handoff"}
+        body = (PROCEDURES_ROOT / "code-investigation.md").read_text().strip()
+        for name, workflow in load_workflows().items():
+            states = cast(dict[str, object], workflow["states"])
+            for state_name in states:
+                with self.subTest(workflow=name, state=state_name):
+                    output = self.run_navigator("resume", name, state_name).stdout
+                    if state_name not in excluded_states:
+                        self.assertIn(
+                            f"procedure {name} {state_name} code-investigation",
+                            output,
+                        )
+                        self.assertNotIn(body, output)
+                        loaded = self.run_navigator(
+                            "procedure", name, state_name, "code-investigation"
+                        ).stdout
+                        self.assertIn("Procedure status: triggered", loaded)
+                        self.assertIn(body, loaded)
+                    else:
+                        self.assertNotIn("`code-investigation`", output)
+                        self.run_navigator(
+                            "procedure",
+                            name,
+                            state_name,
+                            "code-investigation",
+                            expected_returncode=2,
+                        )
+
+    def test_global_procedures_validation_and_scoping(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            skill_copy = Path(temporary) / "work-system"
+            shutil.copytree(WORK_SYSTEM_ROOT, skill_copy)
+            navigator = skill_copy / "scripts" / "navigate.py"
+            global_path = skill_copy / "references" / "global-procedures.json"
+
+            def run_copy(
+                *args: str, expected_returncode: int = 0
+            ) -> subprocess.CompletedProcess[str]:
+                result = subprocess.run(
+                    [sys.executable, str(navigator), *args],
+                    cwd=self.inspection_root,
+                    env={
+                        **os.environ,
+                        "CODEX_HOME": str(self.inspection_root / "codex-home"),
+                        "CODEX_THREAD_ID": str(uuid.uuid4()),
+                    },
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, expected_returncode, result.stderr)
+                return result
+
+            with self.subTest(case="absent-global-file"):
+                global_path.unlink()
+                res = run_copy("resume", "question", "discovery")
+                self.assertNotIn("`code-investigation`", res.stdout)
+
+            with self.subTest(case="include-filters"):
+                global_path.write_text(
+                    json.dumps(
+                        {
+                            "code-investigation": {
+                                "status": "allowed",
+                                "cue": "Investigate code.",
+                                "workflows": ["novel-work"],
+                                "states": ["planning"],
+                            }
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                self.assertIn(
+                    "procedure novel-work planning code-investigation",
+                    run_copy("resume", "novel-work", "planning").stdout,
+                )
+                self.assertNotIn(
+                    "`code-investigation`",
+                    run_copy("resume", "question", "discovery").stdout,
+                )
+                run_copy(
+                    "procedure",
+                    "question",
+                    "discovery",
+                    "code-investigation",
+                    expected_returncode=2,
+                )
+
+            with self.subTest(case="reject-required-status"):
+                global_path.write_text(
+                    json.dumps(
+                        {
+                            "code-investigation": {
+                                "status": "required",
+                                "cue": "Invalid required global.",
+                            }
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                err = run_copy("resume", "question", "discovery", expected_returncode=2)
+                self.assertIn("allowed", err.stderr)
+
+            with self.subTest(case="reject-conflicting-scope"):
+                global_path.write_text(
+                    json.dumps(
+                        {
+                            "code-investigation": {
+                                "status": "triggered",
+                                "cue": "Conflicting scope.",
+                                "workflows": ["question"],
+                                "exclude-workflows": ["fix"],
+                            }
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                err = run_copy("resume", "question", "discovery", expected_returncode=2)
+                self.assertIn("both workflows and exclude-workflows", err.stderr)
+
+            with self.subTest(case="reject-conflicting-state-scope"):
+                global_path.write_text(
+                    json.dumps(
+                        {
+                            "code-investigation": {
+                                "status": "triggered",
+                                "cue": "Conflicting state scope.",
+                                "states": ["discovery"],
+                                "exclude-states": ["answer"],
+                            }
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                err = run_copy("resume", "question", "discovery", expected_returncode=2)
+                self.assertIn("both states and exclude-states", err.stderr)
+
+            with self.subTest(case="exclude-workflows-and-formats"):
+                global_path.write_text(
+                    json.dumps(
+                        {
+                            "code-investigation": {
+                                "status": "triggered",
+                                "cue": "Investigate code.",
+                                "exclude-workflows": ["question"],
+                                "formats": {
+                                    "planning-artifacts": {
+                                        "cue": "Format notes.",
+                                    }
+                                },
+                            }
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                self.assertNotIn(
+                    "`code-investigation`",
+                    run_copy("resume", "question", "discovery").stdout,
+                )
+                loaded_format = run_copy(
+                    "format",
+                    "tweak",
+                    "discovery",
+                    "planning-artifacts",
+                    "--procedure",
+                    "code-investigation",
+                ).stdout
+                self.assertTrue(loaded_format.strip())
+
+            with self.subTest(case="reject-duplicate-declaration"):
+                global_path.write_text(
+                    json.dumps(
+                        {
+                            "research": {
+                                "status": "allowed",
+                                "cue": "Duplicate research.",
+                            }
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                err = run_copy("resume", "question", "discovery", expected_returncode=2)
+                self.assertIn("declared both globally", err.stderr)
 
 
 if __name__ == "__main__":

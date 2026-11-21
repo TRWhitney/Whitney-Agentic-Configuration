@@ -332,6 +332,21 @@ class RubricCriterion(Definition):
     required: bool = True
 
 
+class HistoryCommit(Definition):
+    message: NonemptyText
+    files: dict[RelativePath, str] = Field(default_factory=dict)
+    remove: list[RelativePath] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def safe_history_commit(self) -> HistoryCommit:
+        for path in [*self.files, *self.remove]:
+            if any(part.casefold() == ".git" for part in path.split("/")):
+                raise ValueError("history commits cannot write .git")
+        if set(self.files).intersection(self.remove):
+            raise ValueError("a history commit cannot write and remove the same file")
+        return self
+
+
 class CaseSpec(Definition):
     id: Identifier
     tags: list[Identifier]
@@ -357,6 +372,7 @@ class CaseSpec(Definition):
     github_write_timeout: bool = False
     fixtures: list[Identifier] = Field(default_factory=list)
     files: dict[RelativePath, str]
+    history: list[HistoryCommit] = Field(default_factory=list)
     uncommitted_files: dict[RelativePath, str] = Field(default_factory=dict)
     temporary_files: dict[RelativePath, str] = Field(default_factory=dict)
     commit_hook: RelativePath | None = None
@@ -367,24 +383,38 @@ class CaseSpec(Definition):
     def valid_references(self) -> CaseSpec:
         if not any(step.checks for step in self.steps):
             raise ValueError("a case must include at least one check")
-        setup_files = {**self.files, **self.uncommitted_files}
+
+        def validate_snapshot(snapshot: dict[RelativePath, str]) -> None:
+            paths = sorted(snapshot)
+            for index, path in enumerate(paths):
+                if any(other.startswith(path + "/") for other in paths[index + 1 :]):
+                    raise ValueError(f"setup file is also a directory: {path}")
+
+        setup_files: dict[RelativePath, str] = dict(self.files)
+        all_paths: set[RelativePath] = set(setup_files)
+        validate_snapshot(setup_files)
+        for commit in self.history:
+            for removed in commit.remove:
+                setup_files.pop(removed, None)
+            setup_files.update(commit.files)
+            all_paths.update(commit.files)
+            validate_snapshot(setup_files)
+        setup_files.update(self.uncommitted_files)
+        all_paths.update(self.uncommitted_files)
+        validate_snapshot(setup_files)
         if self.purpose == "task" and not 3 <= len(self.rubric) <= 6:
             raise ValueError("task cases need three to six criteria")
         if len({c.id for c in self.rubric}) != len(self.rubric):
             raise ValueError("rubric criterion IDs must be unique")
         if self.rubric and not any(c.required for c in self.rubric):
             raise ValueError("a rubric needs at least one required criterion")
-        if self.grader_files.keys() & setup_files.keys():
+        if self.grader_files.keys() & all_paths:
             raise ValueError("private grading files overlap project files")
         if self.commit_hook is not None and self.commit_hook not in setup_files:
             raise ValueError("commit hook is not a setup file")
-        for path in setup_files:
+        for path in all_paths:
             if any(part.casefold() == ".git" for part in path.split("/")):
                 raise ValueError("setup files cannot write .git")
-        paths = sorted(setup_files)
-        for index, path in enumerate(paths):
-            if any(other.startswith(path + "/") for other in paths[index + 1 :]):
-                raise ValueError(f"setup file is also a directory: {path}")
         for step in self.steps:
             if isinstance(step, EditStep) and step.publish and not self.local_remote:
                 raise ValueError("publication needs a disposable local remote")

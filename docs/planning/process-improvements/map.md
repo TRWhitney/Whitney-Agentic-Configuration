@@ -25,11 +25,14 @@ by behavioral evals. Discuss each item before implementing it.
 - [Keep-or-revert iterative optimization loop](../../../.work/process-improvements/spec.md#3-keep-or-revert-iterative-optimization-loop-in-performancemd):
   Add frozen-harness, single-hypothesis keep-or-revert discipline, temporary multi-attempt log
   (distilled and deleted before delivery), and explicit stop conditions inside `performance.md`.
+- [Global lazy-loaded procedures and code investigation](../../../.work/process-improvements/spec.md#4-global-lazy-loaded-procedures-and-code-investigation):
+  Add a shared `global-procedures.json` registry to the navigator so cross-cutting lazy-loaded
+  procedures are declared once and shown in matching states across all workflows, and ship
+  `code-investigation` separating current runtime mechanics ("how") from historical rationale
+  ("why"), doc-vs-code drift, and pre-change workaround checks.
 
 ## Not yet specified
 
-- Separating "how it works" from "why it is this way" (item 4: `discovery.md` runtime mechanics
-  versus commit/issue/ADR archaeology; discuss before specifying)
 - Post-effort retrospective and environment hardening (item 5: optional retro procedure paired with
   agent-facing documentation guidance; discuss trigger, scope, and outputs before specifying)
 - PR babysitting and landing procedure (item 6: review triage, CI failure vs. flake diagnosis,

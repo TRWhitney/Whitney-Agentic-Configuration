@@ -13,12 +13,26 @@ from typing import Literal, cast
 
 Status = Literal["allowed", "triggered", "required"]
 STATUSES: frozenset[str] = frozenset({"allowed", "triggered", "required"})
+GLOBAL_STATUSES: frozenset[str] = frozenset({"allowed", "triggered"})
+GLOBAL_PROCEDURE_KEYS: frozenset[str] = frozenset(
+    {
+        "status",
+        "cue",
+        "related-procedures",
+        "formats",
+        "workflows",
+        "exclude-workflows",
+        "states",
+        "exclude-states",
+    }
+)
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 REFERENCES_ROOT = SKILL_ROOT / "references"
 WORKFLOWS_ROOT = REFERENCES_ROOT / "workflows"
 STATES_ROOT = REFERENCES_ROOT / "states"
 PROCEDURES_ROOT = REFERENCES_ROOT / "procedures"
 FORMATS_ROOT = REFERENCES_ROOT / "formats"
+GLOBAL_PROCEDURES_PATH = REFERENCES_ROOT / "global-procedures.json"
 
 
 class NavigationError(Exception):
@@ -38,6 +52,29 @@ class ProcedureAccess:
     cue: str
     related_procedures: tuple[str, ...]
     formats: tuple[FormatAccess, ...]
+
+
+@dataclass(frozen=True)
+class GlobalProcedureAccess:
+    access: ProcedureAccess
+    workflows: tuple[str, ...] | None = None
+    exclude_workflows: tuple[str, ...] | None = None
+    states: tuple[str, ...] | None = None
+    exclude_states: tuple[str, ...] | None = None
+
+    def matches(self, workflow_name: str, state_name: str) -> bool:
+        if self.workflows is not None and workflow_name not in self.workflows:
+            return False
+        if (
+            self.exclude_workflows is not None
+            and workflow_name in self.exclude_workflows
+        ):
+            return False
+        if self.states is not None and state_name not in self.states:
+            return False
+        return not (
+            self.exclude_states is not None and state_name in self.exclude_states
+        )
 
 
 def mapping(value: object, label: str) -> dict[str, object]:
@@ -112,12 +149,92 @@ def parse_access(name: str, value: object) -> ProcedureAccess:
     )
 
 
+def optional_scope(
+    configured: dict[str, object],
+    include_key: str,
+    exclude_key: str,
+    label: str,
+) -> tuple[tuple[str, ...] | None, tuple[str, ...] | None]:
+    has_include = include_key in configured
+    has_exclude = exclude_key in configured
+    if has_include and has_exclude:
+        raise NavigationError(
+            f"Global procedure {label} cannot specify both "
+            f"{include_key} and {exclude_key}."
+        )
+    include = (
+        names(configured[include_key], f"{label} {include_key}")
+        if has_include
+        else None
+    )
+    exclude = (
+        names(configured[exclude_key], f"{label} {exclude_key}")
+        if has_exclude
+        else None
+    )
+    return include, exclude
+
+
+def load_global_procedures() -> list[GlobalProcedureAccess]:
+    if not GLOBAL_PROCEDURES_PATH.is_file():
+        return []
+    try:
+        loaded: object = json.loads(GLOBAL_PROCEDURES_PATH.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise NavigationError(
+            "Invalid global-procedures.json configuration."
+        ) from error
+    configured = mapping(loaded, "global procedures")
+    result: list[GlobalProcedureAccess] = []
+    for name, value in configured.items():
+        entry = mapping(value, f"{name} global procedure")
+        unknown = set(entry) - GLOBAL_PROCEDURE_KEYS
+        if unknown:
+            unknown_list = ", ".join(sorted(unknown))
+            raise NavigationError(
+                f"Invalid keys for global procedure {name}: {unknown_list}"
+            )
+        access = parse_access(name, entry)
+        if access.status not in GLOBAL_STATUSES:
+            raise NavigationError(
+                f"Global procedure {name} must have status 'allowed' or "
+                f"'triggered', not {access.status}."
+            )
+        workflows, exclude_workflows = optional_scope(
+            entry, "workflows", "exclude-workflows", name
+        )
+        states, exclude_states = optional_scope(entry, "states", "exclude-states", name)
+        result.append(
+            GlobalProcedureAccess(
+                access=access,
+                workflows=workflows,
+                exclude_workflows=exclude_workflows,
+                states=states,
+                exclude_states=exclude_states,
+            )
+        )
+    return result
+
+
 def procedures_for(
     workflow: dict[str, object], state_name: str
 ) -> list[ProcedureAccess]:
+    workflow_name = text(workflow.get("name"), "workflow name")
     state = state_for(workflow, state_name)
     configured = mapping(state.get("procedures"), f"{state_name} procedures")
-    return [parse_access(name, value) for name, value in configured.items()]
+    procedures = [parse_access(name, value) for name, value in configured.items()]
+    seen = {procedure.name for procedure in procedures}
+    for global_procedure in load_global_procedures():
+        if not global_procedure.matches(workflow_name, state_name):
+            continue
+        if global_procedure.access.name in seen:
+            raise NavigationError(
+                f"Procedure {global_procedure.access.name} is declared both globally "
+                f"and in {workflow_name}.{state_name}."
+            )
+        procedures.append(global_procedure.access)
+        seen.add(global_procedure.access.name)
+    return procedures
 
 
 def formats_for_state(

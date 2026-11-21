@@ -150,3 +150,79 @@ non-improving optimizations in the diff, or lose track of dead ends across turns
 - Validate with `mypy`, `ruff`, `scripts/sync_navigators.py --check`, `python -m evals validate`,
   `tests/test_work_system.py`, and a live cross-family eval run of
   `performance-iterative-keep-or-revert`.
+
+## 4. Global lazy-loaded procedures and code investigation
+
+### Problem
+
+Cross-cutting engineering practices such as separating "how code works now" from "why it is this
+way" apply across `question`, `tweak`, `fix`, and `novel-work` (`planning` and `implementation`),
+yet `work-system` currently requires declaring every procedure inside each state of each workflow
+manifest. Duplicating cross-cutting prose across state files or moving it into always-loaded
+instructions breaks lazy loading and creates drift across workflows (especially `novel-work`,
+whose entry state is `planning` rather than `discovery`).
+
+### Design decisions
+
+- **Global procedure registry (A1):** Extend
+  [navigator_source.py](../../scripts/navigator_source.py) (synced via
+  [sync_navigators.py](../../scripts/sync_navigators.py) to
+  [navigation.py](../../skills/work-system/scripts/navigation.py) and
+  [note-system/scripts/navigate.py](../../skills/note-system/scripts/navigate.py)) to load an
+  optional `references/global-procedures.json` registry when present.
+  - Each global procedure entry specifies `status` (`"allowed"` or `"triggered"` only; `"required"`
+    is rejected because global procedures are lazy-loaded), `cue`, optional `formats`, optional
+    `related-procedures`, and optional mutually exclusive scope filters (`workflows` /
+    `exclude-workflows`, `states` / `exclude-states`). Omitting a scope filter matches all
+    workflows or all states.
+  - `procedures_for(workflow, state_name)` merges state-declared procedures with matching global
+    procedures and raises `NavigationError` if a procedure is declared both globally and in a
+    state. Matching global procedures appear under `## Procedures` with the standard
+    `navigate.py procedure <workflow> <state> <name>` command, and `procedure_for` /
+    `render_procedure` / `render_format` enforce scope filtering uniformly.
+  - Existing `performance` and `research` manifest entries remain unchanged in this ticket so the
+    change stays focused and low-risk; `note-system` continues working unchanged with no
+    `global-procedures.json`.
+- **Code investigation procedure (`code-investigation`):** Add
+  [code-investigation.md](../../skills/work-system/references/procedures/code-investigation.md) and
+  register it in
+  [global-procedures.json](../../skills/work-system/references/global-procedures.json) with
+  `status: "triggered"`, `exclude-states: ["answer", "validation", "delivery", "subagent-handoff"]`
+  (covering `discovery`, `planning`, `implementation`, and `subagent-implementation` across all
+  workflows), and a cue explicitly covering explaining how existing code works, investigating why
+  existing behavior or a constraint exists, or checking surprising existing code before changing or
+  removing it.
+- **Procedure rules:**
+  - Establish current behavior ("how it works") from current code, configuration, tests, and
+    observable runtime behavior rather than treating docs, ADRs, or old commits as proof without
+    verifying against the code.
+  - Establish rationale ("why it is this way") from decision and history sources (`git log -S`,
+    `git log -L`, `git blame`, commit messages, PRs, issues, ADRs, design docs, and work records).
+    Never fabricate recorded rationale from current code; when no source records why, state that
+    explicitly and label any hypothesis as an inference.
+  - When code disagrees with docs or history, report both: current code establishes what happens
+    today while docs/history establish prior intent. Before planning or changing behavior, clarify
+    whether the code drifted or the record is stale.
+  - Before proposing or making changes that remove or relax an unusual guard, limit, or workaround,
+    check its git history and decision records rather than assuming it is accidental.
+  - Keep investigation read-only and return file/line references, commit hashes or decision links,
+    drift notes, and open questions to the active state.
+
+### Testing and verification
+
+- Add unit tests in `tests/test_work_system.py` covering `global-procedures.json` schema and scope
+  filtering, `code-investigation` availability in `question.discovery`, `tweak.discovery`,
+  `fix.discovery`, `novel-work.planning`, `novel-work.implementation`, and
+  `subagent-implementation` (and exclusion from `answer`, `validation`, `delivery`), duplicate
+  rejection, `"required"` status rejection, and `note-system` compatibility without a global file.
+- Add behavioral eval cases:
+  - [discovery-how-vs-why.json](../../evals/cases/discovery-how-vs-why.json) (`question` workflow)
+    testing current-code tracing vs. stale doc drift, git-history archaeology for a non-guessable
+    constraint, and admitting unrecorded rationale while staying read-only.
+  - [planning-how-vs-why.json](../../evals/cases/planning-how-vs-why.json) (`novel-work` `planning`
+    state) testing how-vs-why investigation during planning so stale docs are checked against code,
+    a load-bearing historical workaround is preserved from git history rather than designed away,
+    doc drift is surfaced, and an unrecorded quirk is flagged as an open question instead of
+    guessed.
+- Validate with `ruff`, `mypy`, `scripts/sync_navigators.py --check`, `python -m evals validate`,
+  `tests/test_work_system.py`, live cross-family evals of both new cases, and 4-axis Codex reviews.

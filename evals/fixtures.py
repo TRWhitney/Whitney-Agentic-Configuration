@@ -387,6 +387,23 @@ def make_workspace(
         workspace.initial_service_state = workspace.service_state()
         git(root, "add", ".")
         git(root, "commit", "-qm", "Define inventory behavior", "--allow-empty")
+        for entry in case.history:
+            root_resolved = root.resolve()
+            for relative in entry.remove:
+                removed = workspace.file(relative)
+                if removed.exists():
+                    removed.unlink()
+                    parent = removed.parent
+                    while parent != root_resolved:
+                        try:
+                            parent.rmdir()
+                        except OSError:
+                            break
+                        parent = parent.parent
+                workspace.baseline.pop(relative, None)
+            write_files(entry.files)
+            git(root, "add", "-A")
+            git(root, "commit", "-qm", entry.message, "--allow-empty")
         workspace.initial_commit = git(root, "rev-parse", "HEAD")
         if case.local_remote:
             remote = directory / "origin.git"

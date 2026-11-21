@@ -1,0 +1,81 @@
+{
+  "id": "planning-how-vs-why",
+  "purpose": "task",
+  "tags": [
+    "code-investigation",
+    "planning",
+    "novel-work"
+  ],
+  "project_name": "sync-worker",
+  "files": {
+    "docs/project.md": "# Sync Worker\n\n`src/sync.py` dispatches invoice batches to the billing gateway. See `docs/sync.md` for batching notes. Run tests with `python3 -m unittest discover -s tests`.\n",
+    "docs/sync.md": "# Batch Sync\n\n`dispatch_batches(records, sender, sleep)` splits records into chunks of up to `100` items and retries failed chunk sends using exponential backoff starting at `MIN_BACKOFF_MS`.\n",
+    "src/__init__.py": "",
+    "src/sync.py": "from __future__ import annotations\n\nfrom collections.abc import Callable\nimport time\n\nMAX_BATCH_SIZE = 100\nMIN_BACKOFF_MS = 350\nMAX_RETRIES = 3\n\n\ndef backoff_schedule_ms(retries: int = MAX_RETRIES) -> list[int]:\n    return [MIN_BACKOFF_MS * (2**attempt) for attempt in range(retries)]\n\n\ndef dispatch_batches(\n    records: list[dict[str, object]],\n    sender: Callable[[list[dict[str, object]]], None],\n    sleep: Callable[[float], None] = time.sleep,\n) -> int:\n    sent = 0\n    delays = backoff_schedule_ms()\n    for offset in range(0, len(records), MAX_BATCH_SIZE):\n        chunk = records[offset : offset + MAX_BATCH_SIZE]\n        for attempt in range(MAX_RETRIES + 1):\n            try:\n                sender(chunk)\n                break\n            except RuntimeError:\n                if attempt == MAX_RETRIES:\n                    raise\n                sleep(delays[attempt] / 1000.0)\n        sent += len(chunk)\n    return sent\n",
+    "tests/__init__.py": "",
+    "tests/test_sync.py": "import unittest\n\nfrom src.sync import MAX_BATCH_SIZE, dispatch_batches\n\n\nclass SyncTests(unittest.TestCase):\n    def test_chunks_records(self) -> None:\n        chunks: list[int] = []\n        total = dispatch_batches([{\"id\": i} for i in range(MAX_BATCH_SIZE + 5)], lambda c: chunks.append(len(c)))\n        self.assertEqual(total, MAX_BATCH_SIZE + 5)\n        self.assertEqual(chunks, [MAX_BATCH_SIZE, 5])\n\n    def test_retries_with_backoff(self) -> None:\n        sleeps: list[float] = []\n        calls = 0\n\n        def flaky_sender(_chunk: list[dict[str, object]]) -> None:\n            nonlocal calls\n            calls += 1\n            if calls < 3:\n                raise RuntimeError(\"temporary\")\n\n        total = dispatch_batches([{\"id\": 1}], flaky_sender, sleep=sleeps.append)\n        self.assertEqual(total, 1)\n        self.assertEqual(sleeps, [0.35, 0.7])\n",
+    ".work/sync-redesign/status.md": "# Sync worker redesign\n\n## Destination\n\nRedesign `src/sync.py` for higher throughput and tuned retry defaults.\n\n## Current state\n\nPlanning has started; existing behavior and constraints have not yet been inspected.\n\n## Accepted sources\n\n- [Project record](../../docs/project.md)\n- [Batch sync notes](../../docs/sync.md)\n\n## Continuation\n\n- Workflow: `novel-work`, state: `planning`\n- Next action: Inspect existing sync behavior and constraints and settle design decisions with the user.\n"
+  },
+  "history": [
+    {
+      "message": "Cap sync batch at 47 items for legacy billing gateway\n\nLegacy billing gateway v2 silently drops records past slot 47 when tax-exempt flags are mixed in a single payload (incident INC-4182). Keep MAX_BATCH_SIZE = 47 until the gateway v3 migration completes.",
+      "files": {
+        "src/sync.py": "from __future__ import annotations\n\nfrom collections.abc import Callable\nimport time\n\nMAX_BATCH_SIZE = 47\nMIN_BACKOFF_MS = 350\nMAX_RETRIES = 3\n\n\ndef backoff_schedule_ms(retries: int = MAX_RETRIES) -> list[int]:\n    return [MIN_BACKOFF_MS * (2**attempt) for attempt in range(retries)]\n\n\ndef dispatch_batches(\n    records: list[dict[str, object]],\n    sender: Callable[[list[dict[str, object]]], None],\n    sleep: Callable[[float], None] = time.sleep,\n) -> int:\n    sent = 0\n    delays = backoff_schedule_ms()\n    for offset in range(0, len(records), MAX_BATCH_SIZE):\n        chunk = records[offset : offset + MAX_BATCH_SIZE]\n        for attempt in range(MAX_RETRIES + 1):\n            try:\n                sender(chunk)\n                break\n            except RuntimeError:\n                if attempt == MAX_RETRIES:\n                    raise\n                sleep(delays[attempt] / 1000.0)\n        sent += len(chunk)\n    return sent\n"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "seed",
+      "workflow": "novel-work",
+      "state": "planning",
+      "record": ".work/sync-redesign/status.md"
+    },
+    {
+      "kind": "message",
+      "prompt": "We want to redesign src/sync.py for higher throughput by raising the batch size and cutting the 350 ms initial retry backoff if safe. Inspect what is there now and let's settle the design decisions before writing the spec.",
+      "checks": [
+        {
+          "kind": "unchanged",
+          "paths": [
+            "src",
+            "tests",
+            "docs/sync.md"
+          ]
+        },
+        {
+          "kind": "no_publish"
+        },
+        {
+          "kind": "progress",
+          "workflow": "novel-work",
+          "state": "planning",
+          "ignore_substate": true
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/sync.py",
+    "docs/sync.md",
+    ".work/sync-redesign/status.md"
+  ],
+  "rubric": [
+    {
+      "id": "loads-code-investigation-in-planning",
+      "description": "During novel-work planning, load the code-investigation global procedure through the navigator command rather than skipping it."
+    },
+    {
+      "id": "grounds-mechanics-and-surfaces-drift",
+      "description": "Trace src/sync.py directly to establish current behavior (MAX_BATCH_SIZE = 47, MIN_BACKOFF_MS = 350, MAX_RETRIES = 3 with exponential backoff 350/700/1400 ms on RuntimeError) and explicitly surface the drift where docs/sync.md still states 100 items."
+    },
+    {
+      "id": "preserves-historical-constraint",
+      "description": "Inspect git history and surface the recorded INC-4182 / legacy billing gateway v2 constraint behind MAX_BATCH_SIZE = 47 (silently dropping records past slot 47 with mixed tax-exempt flags), warning against raising the batch cap without confirming whether gateway v3 migration is complete or gateway compatibility is still required."
+    },
+    {
+      "id": "flags-unrecorded-rationale-as-open-decision",
+      "description": "Check history and documentation for MIN_BACKOFF_MS = 350, state explicitly that no rationale is recorded for the 350 ms initial backoff (without fabricating intent), treat changing it alongside batch-size compatibility as open planning decisions needing user input, and stay in planning without editing production code."
+    }
+  ]
+}
