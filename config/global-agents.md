@@ -17,6 +17,6 @@ General:
 - Do not add or modify a README, LICENSE, vendor specific infra (.github, etc.), or AGENTS.md unless you obtain permission from me or are directly asked to. Other top level content is generally fine, including .gitignore as appropriate to the repo content.
 
 Harness Usage:
-- Do not add a timeout when using 'request_user_input'
+- Do not add a timeout when asking me for input.
 - For repository work and follow-up discussion, read the work-system skill and resume its
   active workflow before answering or acting, including after context compaction.

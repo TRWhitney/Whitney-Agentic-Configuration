@@ -1,9 +1,10 @@
 # GitHub work store
 
-Use the repository in the project's settings for `gh` commands. Add issues to `project_url` when
-set.
+Use harness-provided GitHub issue and pull request tools when available, and `gh` commands for
+the repository in the project's settings otherwise. Add issues to `project_url` when set.
 
-Prefix issue bodies, issue comments, and PR comments with your model name, e.g. `[GPT-6.1-Sol]`.
+Prefix issue bodies, issue comments, and PR comments with your model name, e.g. `[GPT-6.1-Sol]`
+or `[Gemini 4 Neon]`.
 Before posting updates or finishing, read and address all issue and PR comments and reviews
 added or edited since your last read, across all pages. Your own posts do not advance that
 checkpoint.
@@ -81,8 +82,8 @@ Read issue bodies, comments, dependencies, and linked PRs before updating work. 
 documentation and executable sources at published revisions when available. Use system temporary
 files for command input and remove them after use.
 
-Use `--body-file` for multiline writes. Save returned URLs and check created records. After an
-uncertain response, look for the record before retrying creation.
+When using `gh`, use `--body-file` for multiline writes. Save returned URLs and check created
+records. After an uncertain response, look for the record before retrying creation.
 
 ## Finish planning
 

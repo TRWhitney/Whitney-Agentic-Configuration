@@ -27,9 +27,10 @@ outside the checkout and out of Git.
 
 ## Route spawned implementation subagents
 
-Apply this section only when system or developer instructions identify you as a spawned subagent
-whose current assignment authorizes repository changes. It does not apply to the primary agent,
-including when I ask the primary agent to delegate work.
+Apply this section only when you are running as a spawned implementation subagent whose current
+assignment authorizes repository changes, whether identified by system or developer instructions
+or by a parent assignment instructing you to start `subagent-implementation`. It does not apply
+to the primary agent, including when I ask the primary agent to delegate work.
 
 - Use the exact navigator command supplied with the assignment.
 - If the command or permitted scope is missing, report what you need.

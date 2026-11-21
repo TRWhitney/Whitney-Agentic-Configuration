@@ -26,10 +26,12 @@ the correction, and conclusions the correction could plausibly affect.
 Perform one complete review of the accepted outcome. Do not dispatch another complete review
 merely because the first review found a blocker.
 
-Prefer separate fresh-context subagents for the intent and engineering axes when available. One
-fresh reviewer may cover both for a genuinely small, low-risk change if it reports each axis
-separately. Assign the comment axis to its own fresh-context subagent. If fresh contexts are
-unavailable, perform the reviews yourself and do not claim independent review.
+Prefer separate fresh-context subagents for the intent and engineering axes when available. When
+the harness provides another model family or provider, prefer it for independent review over the
+model family that implemented the work; otherwise use a fresh-context subagent of the current
+provider. One fresh reviewer may cover both for a genuinely small, low-risk change if it reports
+each axis separately. Assign the comment axis to its own fresh-context subagent. If fresh
+contexts are unavailable, perform the reviews yourself and do not claim independent review.
 
 Give every reviewer the files they may read and Git operations they may use. Reviewers must work
 read-only: they must not edit or format files, stage or commit changes, alter repository
