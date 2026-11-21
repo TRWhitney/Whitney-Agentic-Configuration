@@ -183,6 +183,14 @@ whose entry state is `planning` rather than `discovery`).
   - Existing `performance` and `research` manifest entries remain unchanged in this ticket so the
     change stays focused and low-risk; `note-system` continues working unchanged with no
     `global-procedures.json`.
+  - Follow-up migration (ticket 04b): migrate `performance`, `research`, and `tracking` from the
+    five workflow manifests into `skills/work-system/references/global-procedures.json` with exact
+    equivalent scope filters (`performance`: `states: ["discovery", "implementation", "validation",
+    "subagent-implementation"]`; `research`: `states: ["discovery", "planning", "implementation"]`;
+    `tracking`: `workflows: ["fix", "tweak", "novel-work"]`, `states: ["discovery", "planning"]`),
+    preserving all existing runtime boundaries and leaving single-phase or state-specific
+    procedures (`delegate`, recurrence procedures, `interface-design`, `required` procedures, and
+    `novel-work.planning`-only procedures) in their workflow manifests.
 - **Code investigation procedure (`code-investigation`):** Add
   [code-investigation.md](../../skills/work-system/references/procedures/code-investigation.md) and
   register it in

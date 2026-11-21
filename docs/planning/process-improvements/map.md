@@ -27,9 +27,10 @@ by behavioral evals. Discuss each item before implementing it.
   (distilled and deleted before delivery), and explicit stop conditions inside `performance.md`.
 - [Global lazy-loaded procedures and code investigation](../../../.work/process-improvements/spec.md#4-global-lazy-loaded-procedures-and-code-investigation):
   Add a shared `global-procedures.json` registry to the navigator so cross-cutting lazy-loaded
-  procedures are declared once and shown in matching states across all workflows, and ship
+  procedures are declared once and shown in matching states across all workflows, ship
   `code-investigation` separating current runtime mechanics ("how") from historical rationale
-  ("why"), doc-vs-code drift, and pre-change workaround checks.
+  ("why"), doc-vs-code drift, and pre-change workaround checks, and migrate `performance`,
+  `research`, and `tracking` into `global-procedures.json`.
 
 ## Not yet specified
 

@@ -8,5 +8,37 @@
       "delivery",
       "subagent-handoff"
     ]
+  },
+  "performance": {
+    "status": "triggered",
+    "cue": "Use when investigating performance, evaluating an optimization, or checking a measured performance claim or requirement.",
+    "states": [
+      "discovery",
+      "implementation",
+      "validation",
+      "subagent-implementation"
+    ]
+  },
+  "research": {
+    "status": "allowed",
+    "cue": "Use for a bounded investigation that benefits from dedicated research.",
+    "states": [
+      "discovery",
+      "planning",
+      "implementation"
+    ]
+  },
+  "tracking": {
+    "status": "triggered",
+    "cue": "My request explicitly sets or changes this repository's tracker.",
+    "workflows": [
+      "fix",
+      "tweak",
+      "novel-work"
+    ],
+    "states": [
+      "discovery",
+      "planning"
+    ]
   }
 }

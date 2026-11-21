@@ -89,6 +89,43 @@ def load_workflows() -> dict[str, dict[str, object]]:
     }
 
 
+def load_global_procedures() -> dict[str, dict[str, object]]:
+    raw = json.loads(
+        (REFERENCES_ROOT / "global-procedures.json").read_text(encoding="utf-8")
+    )
+    return cast(dict[str, dict[str, object]], raw)
+
+
+def global_procedure_matches(
+    entry: dict[str, object], workflow_name: str, state_name: str
+) -> bool:
+    workflows = cast(list[str] | None, entry.get("workflows"))
+    exclude_workflows = cast(list[str] | None, entry.get("exclude-workflows"))
+    states = cast(list[str] | None, entry.get("states"))
+    exclude_states = cast(list[str] | None, entry.get("exclude-states"))
+    if workflows is not None and workflow_name not in workflows:
+        return False
+    if exclude_workflows is not None and workflow_name in exclude_workflows:
+        return False
+    if states is not None and state_name not in states:
+        return False
+    return not (exclude_states is not None and state_name in exclude_states)
+
+
+def resolved_procedures_for(
+    workflows: dict[str, dict[str, object]],
+    workflow_name: str,
+    state_name: str,
+) -> dict[str, dict[str, object]]:
+    states = cast(dict[str, object], workflows[workflow_name]["states"])
+    state = cast(dict[str, object], states[state_name])
+    resolved = dict(cast(dict[str, dict[str, object]], state["procedures"]))
+    for name, entry in load_global_procedures().items():
+        if global_procedure_matches(entry, workflow_name, state_name):
+            resolved[name] = entry
+    return resolved
+
+
 class WorkSystemStructureTests(unittest.TestCase):
     def test_work_system_metadata_is_minimal_and_implicit(self) -> None:
         skill_path = WORK_SYSTEM_ROOT / "SKILL.md"
@@ -236,6 +273,12 @@ class WorkflowManifestTests(unittest.TestCase):
                         cast(dict[str, object], access.get("formats", {}))
                     )
 
+        for procedure_name, raw_access in load_global_procedures().items():
+            referenced_procedures.add(procedure_name)
+            referenced_formats.update(
+                cast(dict[str, object], raw_access.get("formats", {}))
+            )
+
         self.assertEqual(referenced_states, EXPECTED_STATES)
         self.assertGreaterEqual(referenced_procedures, EXPECTED_PROCEDURES)
         self.assertEqual(referenced_formats, EXPECTED_FORMATS)
@@ -339,25 +382,24 @@ class WorkflowManifestTests(unittest.TestCase):
 
     def test_prototype_and_testing_are_isolated(self) -> None:
         workflows = load_workflows()
-        question_states = cast(dict[str, object], workflows["question"]["states"])
-        question_discovery = cast(dict[str, object], question_states["discovery"])
         self.assertEqual(
-            set(cast(dict[str, object], question_discovery["procedures"])),
-            {"research", "performance"},
+            set(resolved_procedures_for(workflows, "question", "discovery")),
+            {"code-investigation", "research", "performance"},
         )
-
-        tweak_states = cast(dict[str, object], workflows["tweak"]["states"])
-        tweak_discovery = cast(dict[str, object], tweak_states["discovery"])
         self.assertEqual(
-            set(cast(dict[str, object], tweak_discovery["procedures"])),
-            {"research", "tracking", "performance", "investigate-recurrence"},
-        )
-
-        fix_states = cast(dict[str, object], workflows["fix"]["states"])
-        fix_discovery = cast(dict[str, object], fix_states["discovery"])
-        self.assertEqual(
-            set(cast(dict[str, object], fix_discovery["procedures"])),
+            set(resolved_procedures_for(workflows, "tweak", "discovery")),
             {
+                "code-investigation",
+                "research",
+                "tracking",
+                "performance",
+                "investigate-recurrence",
+            },
+        )
+        self.assertEqual(
+            set(resolved_procedures_for(workflows, "fix", "discovery")),
+            {
+                "code-investigation",
                 "diagnose",
                 "research",
                 "tracking",
@@ -371,10 +413,13 @@ class WorkflowManifestTests(unittest.TestCase):
         novel_states = cast(dict[str, object], novel["states"])
         self.assertNotIn("discovery", novel_states)
         self.assertNotIn("wayfinding", novel_states)
-        planning = cast(dict[str, object], novel_states["planning"])
+        planning_procedures = resolved_procedures_for(
+            workflows, "novel-work", "planning"
+        )
         self.assertEqual(
-            set(cast(dict[str, object], planning["procedures"])),
+            set(planning_procedures),
             {
+                "code-investigation",
                 "architecture",
                 "tracking",
                 "domain-modeling",
@@ -384,7 +429,7 @@ class WorkflowManifestTests(unittest.TestCase):
                 "project-planning",
             },
         )
-        self.assertNotIn("testing", cast(dict[str, object], planning["procedures"]))
+        self.assertNotIn("testing", planning_procedures)
 
         for workflow in workflows.values():
             states = cast(dict[str, object], workflow["states"])
@@ -464,7 +509,17 @@ class WorkflowManifestTests(unittest.TestCase):
 
         implementation = cast(dict[str, object], states["subagent-implementation"])
         procedures = cast(dict[str, object], implementation["procedures"])
-        self.assertEqual(set(procedures), {"subagent-testing", "performance"})
+        self.assertEqual(set(procedures), {"subagent-testing"})
+        self.assertEqual(
+            set(
+                resolved_procedures_for(
+                    load_workflows(),
+                    "subagent-implementation",
+                    "subagent-implementation",
+                )
+            ),
+            {"subagent-testing", "performance", "code-investigation"},
+        )
         self.assertEqual(
             cast(dict[str, object], procedures["subagent-testing"])["status"],
             "required",
@@ -485,19 +540,21 @@ class WorkflowManifestTests(unittest.TestCase):
         )
 
     def test_research_is_reusable_but_explicitly_allowlisted(self) -> None:
+        workflows = load_workflows()
         authorizing_states: set[str] = set()
 
-        for workflow in load_workflows().values():
+        for workflow_name, workflow in workflows.items():
             states = cast(dict[str, object], workflow["states"])
-            for state_name, state_value in states.items():
-                procedures = cast(
-                    dict[str, object],
-                    cast(dict[str, object], state_value)["procedures"],
+            for state_name in states:
+                procedures = resolved_procedures_for(
+                    workflows, workflow_name, state_name
                 )
                 if "research" in procedures:
                     authorizing_states.add(state_name)
 
-        self.assertGreaterEqual(len(authorizing_states), 2)
+        self.assertEqual(
+            authorizing_states, {"discovery", "planning", "implementation"}
+        )
 
     def test_fix_is_a_first_class_workflow_with_required_diagnosis(self) -> None:
         fix = load_workflows()["fix"]
@@ -1172,16 +1229,42 @@ class NavigatorTests(unittest.TestCase):
                 global_path.write_text(
                     json.dumps(
                         {
-                            "research": {
+                            "diagnose": {
                                 "status": "allowed",
-                                "cue": "Duplicate research.",
+                                "cue": "Duplicate diagnose.",
                             }
                         }
                     ),
                     encoding="utf-8",
                 )
-                err = run_copy("resume", "question", "discovery", expected_returncode=2)
+                err = run_copy("resume", "fix", "discovery", expected_returncode=2)
                 self.assertIn("declared both globally", err.stderr)
+
+    def test_research_is_selectively_loaded_as_global_procedure(self) -> None:
+        expected_states = {"discovery", "planning", "implementation"}
+        body = (PROCEDURES_ROOT / "research.md").read_text().strip()
+        for name, workflow in load_workflows().items():
+            states = cast(dict[str, object], workflow["states"])
+            for state_name in states:
+                with self.subTest(workflow=name, state=state_name):
+                    output = self.run_navigator("resume", name, state_name).stdout
+                    if state_name in expected_states:
+                        self.assertIn(f"procedure {name} {state_name} research", output)
+                        self.assertNotIn(body, output)
+                        loaded = self.run_navigator(
+                            "procedure", name, state_name, "research"
+                        ).stdout
+                        self.assertIn("Procedure status: allowed", loaded)
+                        self.assertIn(body, loaded)
+                    else:
+                        self.assertNotIn("`research`", output)
+                        self.run_navigator(
+                            "procedure",
+                            name,
+                            state_name,
+                            "research",
+                            expected_returncode=2,
+                        )
 
 
 if __name__ == "__main__":

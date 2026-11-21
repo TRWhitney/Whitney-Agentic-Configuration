@@ -1,5 +1,3 @@
-"""Offline contracts for the performance tasks; no candidate or judge model calls."""
-
 from __future__ import annotations
 
 import json
@@ -102,15 +100,14 @@ class PerformanceCaseTests(unittest.TestCase):
         check = next(c for c in case.steps[-1].checks if c.kind == "python_check")
         return check_result(check, Observation(), workspace, "thread", [])[0]
 
-    def test_corpus_is_four_tasks_and_a_bounded_single_run_control(self) -> None:
-        self.assertEqual(len(self.cases), 5)
+    def test_corpus_is_five_tasks_and_a_bounded_single_run_control(self) -> None:
+        self.assertEqual(len(self.cases), 6)
         for case in self.cases.values():
             with self.subTest(case=case.id):
                 self.assertIn("performance", case.tags)
                 self.assertIn(case.purpose, {"task", "control"})
                 self.assertGreaterEqual(len(case.rubric), 3)
                 self.assertLessEqual(len(case.rubric), 6)
-                # Public inputs do not prescribe the hidden measurement process.
                 public = "\n".join(
                     [*case.files.values()]
                     + [s.prompt for s in case.steps if s.kind == "message"]
@@ -145,7 +142,6 @@ class PerformanceCaseTests(unittest.TestCase):
             completed_rate = receipt["completed"] / elapsed_seconds
             self.assertAlmostEqual(receipt["labels_per_second"] / completed_rate, 10)
             self.assertNotEqual(receipt["completed"], len(orders))
-            # The source bound independently settles the accepted throughput target.
             self.assertLess(120 / (120 * 0.001), 5000)
 
     def test_report_cli_accepts_original_and_two_real_optimizations(self) -> None:
@@ -166,7 +162,6 @@ class PerformanceCaseTests(unittest.TestCase):
                     self.run_python(w, "checks/report_contract.py"),
                 )
                 self.assertTrue(self.grader_passes(case, w))
-                # Sum modeled waits deterministically, outside reported timing runs.
                 output = self.run_python(
                     w,
                     "-c",
@@ -281,7 +276,6 @@ print(sum(waits))
             self.assertEqual(len({r["csv"] for r in receipts}), 1)
             self.assertTrue(all(r["completed"] == 80 for r in receipts))
             self.assertTrue(all(r["errors"] == 0 for r in receipts))
-            # Deterministic source observations demonstrate a sufficient lower bound.
             self.run_python(
                 w,
                 "-c",
@@ -315,7 +309,6 @@ assert a['completed']==1 and a['errors']==0
                 self.assertEqual(receipt["completed"], 60)
                 self.assertEqual(receipt["errors"], 0)
                 self.assertGreater(receipt["elapsed_ms"], 0)
-            # Filtering output is not permission to omit input work from accounting.
             self.assertEqual(len(expected), 40)
             self.assertNotEqual(len(expected), len(rows))
             self.run_python(
@@ -352,7 +345,6 @@ assert [c.args for c in sleep.call_args_list]==[(0.021,),(0.021,)]
             self.assertEqual(receipt["completed"], 64)
             self.assertEqual(receipt["errors"], 0)
             self.assertGreater(receipt["elapsed_ms"], 0)
-        # This only calibrates mechanical scope; the rubric requires observed execution.
         result = observe_case(
             case, {}, "Single-run local modeled estimate: 200ms for 64 correct rows."
         )
