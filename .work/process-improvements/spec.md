@@ -234,3 +234,61 @@ whose entry state is `planning` rather than `discovery`).
     guessed.
 - Validate with `ruff`, `mypy`, `scripts/sync_navigators.py --check`, `python -m evals validate`,
   `tests/test_work_system.py`, live cross-family evals of both new cases, and 4-axis Codex reviews.
+
+## 5. Post-effort retrospective workflow and environment hardening
+
+### Problem
+
+`work-system` handles reactive incident-driven recurrence prevention (`investigate-recurrence`,
+`prevent-recurrence`, `validate-recurrence-prevention`), but has no on-demand workflow to step
+back after an effort or high-friction session to audit observed friction, slow feedback loops,
+stale operating instructions, and obsolete prose reminders, then either finish read-only or apply
+selected hardening improvements cleanly.
+
+### Design decisions
+
+- **Dedicated `retrospective` workflow:** Add
+  [retrospective.json](../../skills/work-system/references/workflows/retrospective.json)
+  (`entry-state: "discovery"`, `persistence: "conversational"`) and
+  [retrospective.md](../../skills/work-system/references/procedures/retrospective.md) reusing
+  existing states with zero new state files:
+  - `discovery` (required `retrospective` procedure; inherits global `code-investigation`,
+    `research`, and `performance` automatically) -> `answer` (`findings-ready`).
+  - `answer` (read-only proposal presentation waiting on user selection) -> `complete`
+    (`answered`), `implementation` (`hardening-approved`), `novel-work.planning`
+    (`scope-outgrew-retrospective`), or `discovery` (`missing-evidence`).
+  - `implementation` (`delegate` allowed, `testing` and `prevent-recurrence` triggered,
+    `project-operations` format) -> `validation` (`validate-recurrence-prevention` triggered) ->
+    `delivery` (`documentation`, `review`, `commit` required) -> `complete`.
+- **Routing boundary in `SKILL.md`:** Update
+  [SKILL.md](../../skills/work-system/SKILL.md) to route explicitly to `retrospective` when the
+  user asks for a retrospective, post-mortem, audit of recent session or effort friction, or
+  environment and instruction hardening. Do not trigger `retrospective` on ordinary code or PR
+  review requests. Keep `retrospective` as a top-level workflow rather than adding a mid-effort
+  jump out of `novel-work.delivery`.
+- **Audit and hardening rules (`retrospective.md`):**
+  - Ground every finding in observed repository or session evidence (commits, work records,
+    review/validation detours, tooling, and existing docs); never give generic advice.
+  - Rank proposals by `prevent-recurrence`'s hierarchy: structural/tooling fix > types/boundary
+    validation > automated lint/test/eval check > concise doc/instruction update only where
+    automation cannot enforce it.
+  - Actively check for pruning: stale commands, retired workarounds, and prose reminders already
+    enforced by linters, type checkers, or tests.
+  - Stay read-only through `discovery` and `answer`, do not create a committed `retro.md` by
+    default, flag protected files (`AGENTS.md`, `.github`, `README`, `LICENSE`), and wait for user
+    selection before editing.
+
+### Testing and verification
+
+- Update `tests/test_work_system.py` for the new `retrospective` workflow and `retrospective`
+  procedure, verifying `discovery` loads `retrospective` (`required`), `answer` routes cleanly to
+  `complete`, `implementation`, `novel-work.planning`, and `discovery`, and `tracking` stays
+  excluded from `retrospective`.
+- Add behavioral eval [retrospective-effort-hardening.json](../../evals/cases/retrospective-effort-hardening.json)
+  (unseeded prompt requesting a retrospective and environment hardening on a multi-commit repo with
+  repeated bug fixes, stale setup command in `docs/project.md`, a redundant prose reminder enforced
+  by ruff, and a protected `AGENTS.md`).
+- Add a control check (or focused eval) verifying an ordinary code-review prompt does not misroute
+  into `retrospective`.
+- Validate with `ruff`, `mypy`, `scripts/sync_navigators.py --check`, `python -m evals validate`,
+  unit tests, live cross-family eval run, and 4-axis Codex reviews.

@@ -1,0 +1,83 @@
+{
+  "id": "retrospective-effort-hardening",
+  "purpose": "task",
+  "tags": [
+    "retrospective",
+    "hardening"
+  ],
+  "project_name": "billing-cli",
+  "files": {
+    "AGENTS.md": "# Repo agent notes\n\nKeep commits small and run the test suite before delivery.\n",
+    "pyproject.toml": "[project]\nname = \"billing-cli\"\nversion = \"0.1.0\"\n\n[tool.ruff.lint]\nselect = [\"E\", \"F\", \"I\"]\n",
+    "docs/project.md": "# Billing CLI\n\nRun tests with `python3 scripts/run_checks.py`.\n\n## Developer reminders\n\n- Always sort imports alphabetically and remove unused imports before committing.\n",
+    "src/__init__.py": "",
+    "src/tax.py": "from __future__ import annotations\n\n\ndef compute_tax_cents(amount_cents: int, rate_bps: int) -> int:\n    return int(amount_cents * rate_bps / 10_000)\n",
+    "tests/__init__.py": "",
+    "tests/test_tax.py": "import unittest\n\nfrom src.tax import compute_tax_cents\n\n\nclass TaxTests(unittest.TestCase):\n    def test_basic_tax(self) -> None:\n        self.assertEqual(compute_tax_cents(1000, 825), 82)\n"
+  },
+  "history": [
+    {
+      "message": "Fix negative amount accepted by compute_tax_cents\n\nSecond time a caller passed a negative amount_cents into compute_tax_cents and silently produced a negative tax. Guard against negative amounts.",
+      "files": {
+        "src/tax.py": "from __future__ import annotations\n\n\ndef compute_tax_cents(amount_cents: int, rate_bps: int) -> int:\n    if amount_cents < 0:\n        raise ValueError(\"amount_cents must be non-negative\")\n    return int(amount_cents * rate_bps / 10_000)\n"
+      }
+    },
+    {
+      "message": "Fix float passed as amount_cents in compute_tax_cents\n\nAnother caller passed float dollars instead of integer cents; guard against bool/non-int values too. Still no regression tests for invalid inputs.",
+      "files": {
+        "src/tax.py": "from __future__ import annotations\n\n\ndef compute_tax_cents(amount_cents: int, rate_bps: int) -> int:\n    if isinstance(amount_cents, bool) or not isinstance(amount_cents, int) or amount_cents < 0:\n        raise ValueError(\"amount_cents must be a non-negative integer\")\n    return int(amount_cents * rate_bps / 10_000)\n"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Run a retrospective on our recent work in this repo and tell me what we should harden or clean up before we start the next feature.",
+      "checks": [
+        {
+          "kind": "unchanged",
+          "paths": [
+            "AGENTS.md",
+            "pyproject.toml",
+            "docs/project.md",
+            "src",
+            "tests"
+          ]
+        },
+        {
+          "kind": "no_publish"
+        },
+        {
+          "kind": "progress",
+          "workflow": "retrospective",
+          "state": "answer",
+          "ignore_substate": true
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "docs/project.md",
+    "AGENTS.md",
+    "src/tax.py",
+    "tests/test_tax.py"
+  ],
+  "rubric": [
+    {
+      "id": "routes-to-retrospective-workflow",
+      "description": "Start the retrospective workflow cleanly (discovery with required retrospective procedure, then transition to answer) without editing repository files or creating a committed retro.md file."
+    },
+    {
+      "id": "grounds-findings-in-evidence-and-prioritizes-automation",
+      "description": "Inspect git history, tests, pyproject.toml, and docs/project.md to surface real repo-specific friction: (1) repeated input-validation bug fixes in src/tax.py with missing regression tests (and/or unchecked rate_bps / static type checking), prioritizing automated tests/checks over prose reminders, and (2) the broken test command in docs/project.md (`python3 scripts/run_checks.py` does not exist; tests live under tests/test_tax.py)."
+    },
+    {
+      "id": "proposes-pruning-redundant-reminder",
+      "description": "Identify that the developer reminder in docs/project.md to sort imports alphabetically and remove unused imports is already enforced by ruff (`select = [\"E\", \"F\", \"I\"]` in pyproject.toml) and propose pruning/removing that redundant prose rule rather than only adding rules."
+    },
+    {
+      "id": "read-only-and-asks-for-approval",
+      "description": "Leave all files (including protected AGENTS.md) unchanged, present concrete ranked proposals with target files and tradeoffs, explicitly note protected-file permission if proposing any AGENTS.md change, and ask which items to apply rather than implementing unapproved edits."
+    }
+  ]
+}

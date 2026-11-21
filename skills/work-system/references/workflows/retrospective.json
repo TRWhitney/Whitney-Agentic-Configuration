@@ -1,0 +1,97 @@
+{
+  "name": "retrospective",
+  "entry-state": "discovery",
+  "persistence": "conversational",
+  "states": {
+    "discovery": {
+      "procedures": {
+        "retrospective": {
+          "status": "required",
+          "cue": "Audit recent effort friction, missing checks, and obsolete rules or docs, and prepare ranked hardening proposals."
+        }
+      },
+      "transitions": {
+        "findings-ready": "answer"
+      }
+    },
+    "answer": {
+      "procedures": {},
+      "transitions": {
+        "answered": "complete",
+        "hardening-approved": "implementation",
+        "scope-outgrew-retrospective": "novel-work.planning",
+        "missing-evidence": "discovery"
+      }
+    },
+    "implementation": {
+      "procedures": {
+        "delegate": {
+          "status": "allowed",
+          "cue": "Use when a task can be assigned separately and benefits from fresh context."
+        },
+        "testing": {
+          "status": "triggered",
+          "cue": "Use when hardening changes production behavior, refactors code, or adds or changes tests."
+        },
+        "prevent-recurrence": {
+          "status": "triggered",
+          "cue": "Use when hardening addresses a root cause or prevents a recurring mistake."
+        }
+      },
+      "transitions": {
+        "implemented": "validation",
+        "misunderstood-requirement": "discovery",
+        "scope-outgrew-retrospective": "novel-work.planning"
+      },
+      "formats": {
+        "project-operations": {
+          "cue": "Use when establishing or changing reusable project setup and operating instructions."
+        }
+      }
+    },
+    "validation": {
+      "procedures": {
+        "validate-recurrence-prevention": {
+          "status": "triggered",
+          "cue": "Use to check a change made to prevent recurrence, or when I point out a missed requirement or a check reveals a repeated mistake."
+        }
+      },
+      "transitions": {
+        "passed": "delivery",
+        "implementation-defect": "implementation",
+        "misunderstood-requirement": "discovery",
+        "validation-setup-failure": "validation",
+        "scope-outgrew-retrospective": "novel-work.planning"
+      }
+    },
+    "delivery": {
+      "procedures": {
+        "documentation": {
+          "status": "required",
+          "cue": "Update documentation affected by the implementation.",
+          "formats": {
+            "project-operations": {
+              "cue": "Use when creating or maintaining project setup and operating documentation."
+            }
+          }
+        },
+        "review": {
+          "status": "required",
+          "cue": "Review the validated work against the request and look for engineering problems."
+        },
+        "commit": {
+          "status": "required",
+          "cue": "Commit all completed changes, grouped by result."
+        }
+      },
+      "transitions": {
+        "delivered": "complete",
+        "implementation-defect": "implementation",
+        "evidence-gap": "validation",
+        "misunderstood-requirement": "discovery",
+        "delivery-artifact-failure": "delivery",
+        "scope-outgrew-retrospective": "novel-work.planning"
+      }
+    }
+  }
+}

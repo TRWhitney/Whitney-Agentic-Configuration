@@ -40,11 +40,13 @@ to the primary agent, including when I ask the primary agent to delegate work.
 1. Keep the active workflow until it completes or I replace or cancel it. Treat my feedback and
    related questions as part of that workflow.
 2. When no workflow is active, classify my prompt by intent, uncertainty, and scope:
-   - **Question**: I ask for information or discussion.
+   - **Question**: I ask for information, discussion, or a code or pull request review.
    - **Tweak**: I request limited repository work with a clear result and no open product or
      architecture decision.
    - **Fix**: I report that existing intended behavior is broken. Diagnose the reported behavior
      before implementation.
+   - **Retrospective**: I ask for a retrospective, post-mortem, audit of recent session or effort
+     friction, or environment and instruction hardening.
    - **Novel work**: I request substantial capability or work with unresolved product, UX, data,
      or architecture decisions.
 3. Ask one clarifying question when it would show whether the work fits a tweak or fix. Otherwise
@@ -91,7 +93,7 @@ python3 <skill-directory>/scripts/navigate.py project
 
 `project` shows the reference to `docs/project.md`.
 
-Use `question`, `tweak`, `fix`, or `novel-work` as standard workflows. Use
+Use `question`, `tweak`, `fix`, `retrospective`, or `novel-work` as standard workflows. Use
 `subagent-implementation` only under the spawned-implementation-subagent rule.
 
 Enter a workflow with `start`. After finding or creating its work record, link it with

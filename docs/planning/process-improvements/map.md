@@ -31,11 +31,15 @@ by behavioral evals. Discuss each item before implementing it.
   `code-investigation` separating current runtime mechanics ("how") from historical rationale
   ("why"), doc-vs-code drift, and pre-change workaround checks, and migrate `performance`,
   `research`, and `tracking` into `global-procedures.json`.
+- [Post-effort retrospective workflow and environment hardening](../../../.work/process-improvements/spec.md#5-post-effort-retrospective-workflow-and-environment-hardening):
+  Add a dedicated `retrospective` workflow (`discovery` with required `retrospective` procedure ->
+  `answer` -> `complete` | `implementation` -> `validation` -> `delivery` -> `complete` |
+  `novel-work.planning`) that audits observed effort friction, prefers structural/automated
+  hardening over prose, proposes pruning obsolete rules/docs, respects protected files, and waits
+  for user approval before editing.
 
 ## Not yet specified
 
-- Post-effort retrospective and environment hardening (item 5: optional retro procedure paired with
-  agent-facing documentation guidance; discuss trigger, scope, and outputs before specifying)
 - PR babysitting and landing procedure (item 6: review triage, CI failure vs. flake diagnosis,
   merge readiness, and escalation rules; discuss before specifying)
 - Cross-thread and cross-provider handoff (item 7: lightweight handoff format for `fix`, `tweak`,

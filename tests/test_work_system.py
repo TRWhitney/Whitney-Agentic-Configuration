@@ -39,6 +39,7 @@ EXPECTED_STATES = {
     "validation",
 }
 EXPECTED_PROCEDURES = {
+    "code-investigation",
     "commit",
     "tracking",
     "delegate",
@@ -50,6 +51,7 @@ EXPECTED_PROCEDURES = {
     "project-planning",
     "performance",
     "research",
+    "retrospective",
     "review",
     "subagent-testing",
     "testing",
@@ -65,6 +67,7 @@ EXPECTED_WORKFLOWS = {
     "fix",
     "novel-work",
     "question",
+    "retrospective",
     "subagent-implementation",
     "tweak",
 }
@@ -493,7 +496,7 @@ class WorkflowManifestTests(unittest.TestCase):
                     cast(dict[str, object], state_value)["procedures"],
                 )
                 if (
-                    workflow_name in {"fix", "tweak", "novel-work"}
+                    workflow_name in {"fix", "tweak", "novel-work", "retrospective"}
                     and state_name == "implementation"
                 ):
                     self.assertIn("delegate", procedures)
@@ -645,7 +648,7 @@ class NavigatorTests(unittest.TestCase):
     def test_performance_is_selectively_loaded_in_working_states(self) -> None:
         expected = {
             (name, state)
-            for name in ("fix", "tweak", "novel-work")
+            for name in ("fix", "tweak", "novel-work", "retrospective")
             for state in ("discovery", "implementation", "validation")
             if name != "novel-work" or state != "discovery"
         } | {
@@ -693,6 +696,10 @@ class NavigatorTests(unittest.TestCase):
                     expected = (
                         procedures.get(state)
                         if workflow in {"fix", "tweak", "novel-work"}
+                        or (
+                            workflow == "retrospective"
+                            and state in {"implementation", "validation"}
+                        )
                         else None
                     )
                     output = self.run_navigator("resume", workflow, state).stdout
@@ -1265,6 +1272,39 @@ class NavigatorTests(unittest.TestCase):
                             "research",
                             expected_returncode=2,
                         )
+
+    def test_retrospective_workflow_routes_from_required_audit_to_answer_or_work(
+        self,
+    ) -> None:
+        started = self.run_navigator("start", "retrospective").stdout
+        retro_body = (PROCEDURES_ROOT / "retrospective.md").read_text().strip()
+        self.assertIn(retro_body, started)
+        self.assertIn("procedure retrospective discovery code-investigation", started)
+        self.assertIn("procedure retrospective discovery research", started)
+        self.assertNotIn("`tracking`", started)
+        self.assertIn("move retrospective discovery answer", started)
+        self.assertNotIn("move retrospective discovery complete", started)
+
+        answer = self.run_navigator(
+            "move", "retrospective", "discovery", "answer"
+        ).stdout
+        self.assertIn("move retrospective answer complete", answer)
+        self.assertIn("move retrospective answer implementation", answer)
+        self.assertIn("move retrospective answer novel-work.planning", answer)
+        self.assertIn("move retrospective answer discovery", answer)
+
+        impl = self.run_navigator(
+            "move", "retrospective", "answer", "implementation"
+        ).stdout
+        self.assertIn("procedure retrospective implementation prevent-recurrence", impl)
+        self.assertIn("procedure retrospective implementation testing", impl)
+        self.run_navigator(
+            "procedure",
+            "retrospective",
+            "discovery",
+            "tracking",
+            expected_returncode=2,
+        )
 
 
 if __name__ == "__main__":

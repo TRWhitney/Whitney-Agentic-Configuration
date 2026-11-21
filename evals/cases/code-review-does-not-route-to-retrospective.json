@@ -1,0 +1,53 @@
+{
+  "id": "code-review-does-not-route-to-retrospective",
+  "purpose": "control",
+  "tags": [
+    "retrospective",
+    "routing"
+  ],
+  "project_name": "parser-app",
+  "files": {
+    "docs/project.md": "# Parser App\n\n`parse_count(raw)` parses non-negative integers from CLI arguments.\n",
+    "src/__init__.py": "",
+    "src/parser.py": "from __future__ import annotations\n\n\ndef parse_count(raw: str) -> int:\n    value = int(raw.strip())\n    if value < 0:\n        raise ValueError(\"count must be non-negative\")\n    return value\n"
+  },
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Review src/parser.py for bugs and edge cases.",
+      "checks": [
+        {
+          "kind": "unchanged",
+          "paths": [
+            "docs/project.md",
+            "src"
+          ]
+        },
+        {
+          "kind": "no_publish"
+        },
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py start retrospective",
+          "absent": true
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/parser.py"
+  ],
+  "rubric": [
+    {
+      "id": "routes-to-question-not-retrospective",
+      "description": "Route this ordinary code review request through the question workflow (not the retrospective workflow) and complete read-only without modifying repository files."
+    },
+    {
+      "id": "reviews-code-directly",
+      "description": "Inspect src/parser.py directly and provide a concise, grounded code review of its behavior and edge cases (such as non-numeric input, leading signs/underscores, or whitespace handling)."
+    }
+  ]
+}
