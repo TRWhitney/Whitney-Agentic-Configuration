@@ -267,9 +267,11 @@ def install_service_fixture(home: Path, case: CaseSpec) -> None:
         else None,
         "mergeStateStatus": "DRAFT" if case.github_pr_state == "OPEN" else "CLEAN",
         "url": "https://github.com/example/inventory/pull/12",
+        "headRefName": case.github_pr_head or "planning",
+        "baseRefName": "main",
         "labels": [],
-        "comments": [],
-        "statusCheckRollup": [],
+        "comments": list(case.github_pr_comments),
+        "statusCheckRollup": list(case.github_pr_checks),
     }
     if case.github_pr_state != "OPEN":
         response["body"] = "Planning PR: " + str(case.github_pr_state)
@@ -383,6 +385,8 @@ def make_workspace(
         settings: dict[str, str] = {"tracker": case.tracker}
         if case.tracker == "github":
             settings["repository"] = "example/inventory"
+        if case.github_merge_policy is not None:
+            settings["merge_policy"] = case.github_merge_policy
         (root / ".git/work-system.json").write_text(json.dumps(settings))
         workspace.initial_service_state = workspace.service_state()
         git(root, "add", ".")
@@ -411,6 +415,25 @@ def make_workspace(
             git(root, "branch", "-M", "main")
             git(root, "remote", "add", "origin", str(remote))
             workspace.publish()
+            if case.github_pr_head is not None:
+                git(root, "checkout", "-q", "-b", case.github_pr_head)
+                git(
+                    root,
+                    "-c",
+                    "protocol.file.allow=always",
+                    "push",
+                    "-q",
+                    "-u",
+                    "origin",
+                    case.github_pr_head,
+                )
+        github_state_path = home / "work-system/github.json"
+        if github_state_path.is_file():
+            github_state = json.loads(github_state_path.read_text())
+            if "12" in github_state.get("prs", {}):
+                github_state["prs"]["12"]["headRefOid"] = workspace.initial_commit
+                github_state_path.write_text(json.dumps(github_state))
+                workspace.initial_service_state = workspace.service_state()
         workspace.initial_objects = set(
             git(
                 root, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)"

@@ -37,11 +37,15 @@ by behavioral evals. Discuss each item before implementing it.
   `novel-work.planning`) that audits observed effort friction, prefers structural/automated
   hardening over prose, proposes pruning obsolete rules/docs, respects protected files, and waits
   for user approval before editing.
+- [GitHub PR-watch substate and configurable merge policy](../../../.work/process-improvements/spec.md#6-github-pr-watch-substate-and-configurable-merge-policy):
+  Keep PR babysitting scoped to the GitHub provider (zero leakage into local work mode) by making
+  `pr-watch` a GitHub-provider substate of `delivery` and `planning` with sharpened review triage,
+  CI failure vs. base-drift vs. flake diagnosis, tool-neutrality, escalation stops, and a
+  configurable `merge_policy` (`manual` default vs. `when-ready`, configurable per user and per
+  repository, always overridden by explicit user merge permission).
 
 ## Not yet specified
 
-- PR babysitting and landing procedure (item 6: review triage, CI failure vs. flake diagnosis,
-  merge readiness, and escalation rules; discuss before specifying)
 - Cross-thread and cross-provider handoff (item 7: lightweight handoff format for `fix`, `tweak`,
   `question`, and cross-provider continuation; discuss before specifying)
 

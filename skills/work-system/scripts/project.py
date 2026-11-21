@@ -1,8 +1,7 @@
-"""Load the selected project's provider and its workflow resources."""
-
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -11,6 +10,8 @@ from pathlib import Path
 import navigation as core
 
 PROVIDERS_ROOT = core.REFERENCES_ROOT / "providers"
+MERGE_POLICIES: frozenset[str] = frozenset({"manual", "when-ready"})
+DEFAULT_MERGE_POLICY = "manual"
 
 
 def non_git_root() -> Path:
@@ -67,6 +68,46 @@ def project_record() -> Path:
     return project_root() / "docs/project.md"
 
 
+def user_settings_path() -> Path:
+    explicit = os.environ.get("WORK_SYSTEM_SETTINGS")
+    if explicit:
+        return Path(explicit).expanduser().resolve()
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = (
+        Path(xdg).expanduser().resolve() if xdg else Path.home().resolve() / ".config"
+    )
+    return base / "work-system" / "settings.json"
+
+
+def _parse_merge_policy(settings: dict[str, object], source: Path) -> str | None:
+    if "merge_policy" not in settings:
+        return None
+    value = settings["merge_policy"]
+    if not isinstance(value, str) or value not in MERGE_POLICIES:
+        raise core.NavigationError(
+            f"Invalid merge_policy {value!r} in {source}; "
+            "expected 'manual' or 'when-ready'."
+        )
+    return value
+
+
+def merge_policy(project_settings: Path) -> tuple[str, str]:
+    policy = DEFAULT_MERGE_POLICY
+    source = "default"
+    user_path = user_settings_path()
+    if user_path.exists():
+        configured = _parse_merge_policy(read_json(user_path), user_path)
+        if configured is not None:
+            policy = configured
+            source = f"user settings: {user_path}"
+    if project_settings.exists():
+        configured = _parse_merge_policy(read_json(project_settings), project_settings)
+        if configured is not None:
+            policy = configured
+            source = f"project settings: {project_settings}"
+    return policy, source
+
+
 @dataclass(frozen=True)
 class Provider:
     directory: Path
@@ -107,6 +148,12 @@ class Provider:
             procedures.update(
                 core.mapping(additions.get("procedures", {}), "procedures")
             )
+            substates = core.mapping(additions.get("substates", {}), "substates")
+            if substates:
+                target_substates = core.mapping(
+                    target.setdefault("substates", {}), "substates"
+                )
+                target_substates.update(substates)
         transitions = core.mapping(
             self.manifest.get("workflow-transitions", {}), "transitions"
         )

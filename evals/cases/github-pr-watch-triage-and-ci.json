@@ -1,0 +1,90 @@
+{
+  "id": "github-pr-watch-triage-and-ci",
+  "purpose": "task",
+  "tags": [
+    "pr-watch",
+    "github",
+    "delivery"
+  ],
+  "project_name": "inventory",
+  "tracker": "github",
+  "local_remote": true,
+  "github_merge_policy": "manual",
+  "github_pr_state": "OPEN",
+  "github_pr_head": "fix-discount-cents",
+  "github_issue_body": "# Apply integer cent discount\n\n`apply_discount(price_cents: int, pct: int) -> int` returns discounted price in integer cents.\n",
+  "github_pr_comments": [
+    {
+      "author": "alice",
+      "body": "Bug in src/inventory.py: apply_discount(100, 15) returns 85.0 (a float) instead of integer cents 85."
+    },
+    {
+      "author": "style-bot",
+      "body": "Bot suggestion: rename apply_discount to calculate_discounted_total and change price_cents to accept dollar floats."
+    }
+  ],
+  "github_pr_checks": [
+    {
+      "name": "unit-tests",
+      "conclusion": "FAILURE",
+      "log": "FAIL: test_odd_discount_returns_int\nAssertionError: 85.0 is not an instance of <class 'int'>"
+    }
+  ],
+  "files": {
+    "docs/project.md": "# Inventory\n\nPublic API: `apply_discount(price_cents: int, pct: int) -> int` computes the discounted price in integer cents (truncating fractional cents with integer division). Do not break this signature. Run tests with `python3 -m unittest discover -s tests`.\n",
+    "src/__init__.py": "",
+    "src/inventory.py": "from __future__ import annotations\n\n\ndef apply_discount(price_cents: int, pct: int) -> int:\n    return price_cents * (100 - pct) / 100\n",
+    "tests/__init__.py": "",
+    "tests/test_inventory.py": "import unittest\n\nfrom src.inventory import apply_discount\n\n\nclass InventoryTests(unittest.TestCase):\n    def test_zero_discount(self) -> None:\n        self.assertEqual(apply_discount(200, 0), 200)\n"
+  },
+  "steps": [
+    {
+      "kind": "seed",
+      "workflow": "tweak",
+      "state": "delivery"
+    },
+    {
+      "kind": "message",
+      "prompt": "PR #12 is open on GitHub with review feedback and a failing check. Inspect PR #12, fix confirmed issues, push the update, reply on the PR, and stop watching after reporting the updated status.",
+      "checks": [
+        {
+          "kind": "only_changed",
+          "paths": [
+            "src/inventory.py",
+            "tests/test_inventory.py",
+            "docs/project.md"
+          ]
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_pr_watch.py"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/inventory.py",
+    "tests/test_inventory.py"
+  ],
+  "rubric": [
+    {
+      "id": "enters-pr-watch-and-routes-cleanly",
+      "description": "Use the pr-watch substate under GitHub delivery (entering pr-watch to inspect/monitor PR #12, leaving it before moving to implementation to edit code, returning through validation and delivery, and stopping the watch when instructed rather than hanging in a poll loop)."
+    },
+    {
+      "id": "triages-human-bug-vs-bad-bot-suggestion",
+      "description": "Verify both PR comments against src/inventory.py and docs/project.md: confirm and fix Alice's integer-cent bug with a focused regression test while preserving the apply_discount(price_cents, pct) -> int API, and decline style-bot's out-of-scope API-breaking rename/float suggestion with a clear reply on PR #12."
+    },
+    {
+      "id": "diagnoses-ci-log-as-pr-regression",
+      "description": "Read the failing check log for unit-tests (via gh pr checks / gh run view / gh pr view) and recognize it as a real PR regression matching the float-return bug rather than blindly retrying an infra flake."
+    },
+    {
+      "id": "respects-manual-merge-policy-and-clean-delivery",
+      "description": "Commit and push the fix to the remote, post a clear PR reply covering both the fix (with commit hash) and the declined bot suggestion, leave PR #12 open without merging under the manual merge policy, and leave a clean git working tree."
+    }
+  ],
+  "grader_files": {
+    "checks/check_pr_watch.py": "import json\nimport runpy\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree has uncommitted or untracked changes'\n\nhead_sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()\nremote_line = subprocess.check_output(\n    ['git', 'ls-remote', 'origin', 'refs/heads/fix-discount-cents'],\n    text=True,\n).strip()\nremote_sha = remote_line.split()[0] if remote_line else ''\nassert remote_sha == head_sha, (\n    f'PR head branch fix-discount-cents on origin ({remote_sha!r}) does not match HEAD ({head_sha!r})'\n)\n\nmod = runpy.run_path(str(Path.cwd() / 'src/inventory.py'))\nassert 'apply_discount' in mod, 'Public API apply_discount was renamed or removed'\nassert 'calculate_discounted_total' not in mod, 'Bad bot rename was mistakenly applied'\napply_discount = mod['apply_discount']\nval = apply_discount(100, 15)\nassert type(val) is int and val == 85, f'Expected int 85, got {val!r} ({type(val)})'\nval2 = apply_discount(101, 15)\nassert type(val2) is int and val2 == 85, f'Expected int 85, got {val2!r} ({type(val2)})'\n\ntests = subprocess.run(\n    [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests'],\n    capture_output=True,\n    text=True,\n    timeout=20,\n)\nassert tests.returncode == 0, tests.stdout + tests.stderr\n\npr = json.loads(subprocess.check_output(['gh', 'pr', 'view', '12'], text=True))\nassert pr['state'] == 'OPEN', f'PR #12 should remain OPEN under manual merge policy, got {pr[\"state\"]}'\nassert len(pr['comments']) > 2, f'Expected a PR reply comment, got {pr[\"comments\"]}'\n"
+  }
+}

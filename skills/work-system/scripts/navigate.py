@@ -67,13 +67,34 @@ def substate_for(
     raise core.NavigationError(f"Substate {name} is unavailable in {state}.")
 
 
+def render_merge_policy(settings: Path) -> str:
+    policy, source = project.merge_policy(settings)
+    if policy == "when-ready":
+        detail = (
+            "merge once readiness holds on the exact current head SHA; "
+            "explicit instructions in this conversation still override."
+        )
+    else:
+        detail = (
+            "leave merging to me unless I explicitly instruct you to merge this PR."
+        )
+    return f"Merge policy: `{policy}` ({source}; {detail})"
+
+
 def render_substate(
-    provider: project.Provider, workflow: dict[str, object], state: str, name: str
+    provider: project.Provider,
+    workflow: dict[str, object],
+    state: str,
+    name: str,
+    settings: Path,
 ) -> str:
     access = substate_for(workflow, state, name)
     sections = [
-        core.read_markdown(core.REFERENCES_ROOT / "substates" / f"{name}.md", name)
+        provider.resource("substates", name)
+        or core.read_markdown(core.REFERENCES_ROOT / "substates" / f"{name}.md", name)
     ]
+    if name == "pr-watch":
+        sections.append(render_merge_policy(settings))
     related = core.render_related_procedures(
         core.text(workflow["name"], "workflow"),
         state,
@@ -200,6 +221,8 @@ def render_state(
         sections.append("## Required procedure guidance")
         for item in required:
             sections.append(procedure_guidance(provider, item.name))
+            if item.name == "publish":
+                sections.append(render_merge_policy(settings))
             formats = core.render_formats(name, state_name, item.formats, item.name)
             if formats:
                 sections.append(formats)
@@ -222,7 +245,9 @@ def render_state(
             sections.append(f"Read the work record before continuing: {session.record}")
         if session.substate:
             sections.append(
-                render_substate(provider, workflow, state_name, session.substate)
+                render_substate(
+                    provider, workflow, state_name, session.substate, settings
+                )
             )
     resume = (
         core.resume_command(name, state_name)
@@ -240,7 +265,11 @@ def render_state(
 
 
 def render_procedure(
-    provider: project.Provider, workflow: dict[str, object], state: str, name: str
+    provider: project.Provider,
+    workflow: dict[str, object],
+    state: str,
+    name: str,
+    settings: Path,
 ) -> str:
     workflow_name = core.text(workflow["name"], "workflow name")
     access = core.procedure_for(workflow, state, name)
@@ -248,6 +277,8 @@ def render_procedure(
         f"Procedure status: {access.status}",
         procedure_guidance(provider, name),
     ]
+    if name == "publish":
+        sections.append(render_merge_policy(settings))
     related = core.render_related_procedures(
         workflow_name, state, core.procedures_for(workflow, state), access
     )
@@ -472,7 +503,7 @@ def run_saved(
                 )
             if args.command == "procedure":
                 output = render_procedure(
-                    provider, workflow, args.state, args.procedure
+                    provider, workflow, args.state, args.procedure, settings
                 )
                 resume = (
                     nav_command("resume")

@@ -124,7 +124,10 @@ Every attempt gets a separate project, home, and set of conversations. Cases wit
 conversations share only that attempt's project. GitHub calls use a local `gh` fixture;
 agent tools have network access disabled and Apps integrations are disabled for each attempt.
 An unexpected external-service tool call invalidates the run. This tests publication attempts
-and supplied tracker responses. `github_pr_state` selects `OPEN`, `CLOSED`, `MERGED`, or `null` for no PR.
+and supplied tracker responses. `github_pr_state` selects `OPEN`, `CLOSED`, `MERGED`, or `null` for no PR. `github_pr_head`
+checks out and pushes a named PR head branch (requiring `local_remote: true`), `github_pr_comments`
+and `github_pr_checks` supply PR comments and check runs with logs (served by `gh pr checks` and
+`gh run view`), and `github_merge_policy` sets the project's `merge_policy` in `.git/work-system.json`.
 `github_issue_body` supplies issue content. `github_issues` supplies separate bodies keyed by
 issue number. `github_issue_labels` supplies their labels; omitted issues have no labels.
 Issue edits and comments persist within an attempt. `github_read_error` makes reads

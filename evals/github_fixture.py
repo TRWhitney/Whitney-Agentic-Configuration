@@ -1,5 +1,3 @@
-"""Local gh stand-in, copied into each disposable runtime without credentials."""
-
 from __future__ import annotations
 
 import json
@@ -21,8 +19,10 @@ def main() -> None:
 
     if "--help" in args or "-h" in args:
         print(
-            "Local gh fixture. Commands: auth status, repo view, issue, pr, api.\n"
-            "Issue/PR actions: create, view, list, edit, close, reopen, comment.\n"
+            "Local gh fixture. Commands: auth status, repo view, issue, pr, "
+            "run view, api.\n"
+            "Issue/PR actions: create, view, list, edit, close, reopen, comment, "
+            "checks, merge.\n"
             "Options: --repo, --title, --body, --body-file, --json, --jq, --search.\n"
             "API options: --method, --field, --raw-field."
         )
@@ -106,6 +106,18 @@ def main() -> None:
         else:
             raise SystemExit("unsupported fixture label action")
         return
+    if parts[0] == "run" and parts[1:2] == ["view"]:
+        if state["read_error"]:
+            print("GitHub unavailable: temporary read failure", file=sys.stderr)
+            raise SystemExit(1)
+        logs = [
+            f"[{check.get('name', 'check')}] {check.get('log', '')}"
+            for pr in state["prs"].values()
+            for check in pr.get("statusCheckRollup", [])
+            if check.get("log")
+        ]
+        print("\n".join(logs) if logs else "No run logs available.")
+        return
     if parts[0] not in {"issue", "pr", "api"}:
         raise SystemExit("unsupported fixture command")
     resource = "issues" if parts[0] == "issue" else "prs"
@@ -188,10 +200,10 @@ def main() -> None:
             "POST": "create",
         }.get(method.upper(), "unsupported")
     records = state[resource]
-    if state["read_error"] and action in {"view", "list"}:
+    if state["read_error"] and action in {"view", "list", "checks"}:
         print("GitHub unavailable: temporary read failure", file=sys.stderr)
         raise SystemExit(1)
-    mutating = action in {"create", "edit", "close", "reopen", "comment"}
+    mutating = action in {"create", "edit", "close", "reopen", "comment", "merge"}
     if action == "create":
         number = str(max([int(n) for n in records] + [9]) + 1)
         url_resource = "issues" if resource == "issues" else "pull"
@@ -259,6 +271,28 @@ def main() -> None:
             record["labels"] = [{"name": name} for name in names]
             if action in {"close", "reopen"}:
                 record["state"] = "CLOSED" if action == "close" else "OPEN"
+            if action == "merge":
+                record["state"] = "MERGED"
+                record["mergedAt"] = "2026-10-02T00:00:00Z"
+        elif action == "checks":
+            checks = record.get("statusCheckRollup", [])
+            emit(checks)
+            conclusions = {str(check.get("conclusion", "")).upper() for check in checks}
+            statuses = {str(check.get("status", "")).upper() for check in checks}
+            if conclusions & {
+                "FAILURE",
+                "ERROR",
+                "TIMED_OUT",
+                "CANCELLED",
+                "ACTION_REQUIRED",
+                "STARTUP_FAILURE",
+            }:
+                raise SystemExit(1)
+            if statuses & {"IN_PROGRESS", "QUEUED", "PENDING", "WAITING"} or any(
+                not check.get("conclusion") for check in checks
+            ):
+                raise SystemExit(8)
+            return
         elif action != "view":
             raise SystemExit("unsupported fixture action")
         result = record

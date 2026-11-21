@@ -18,12 +18,20 @@
   "procedures": {
     "publish": "delivery.md"
   },
+  "substates": {
+    "pr-watch": "pr-watch.md"
+  },
   "states": {
     "delivery": {
       "procedures": {
         "publish": {
           "status": "required",
           "cue": "Validation, review, and commit are complete."
+        }
+      },
+      "substates": {
+        "pr-watch": {
+          "cue": "Enter after opening or updating a PR to babysit checks, triage review feedback, and track merge readiness across wake-ups."
         }
       }
     },
@@ -40,6 +48,11 @@
         "publish": {
           "status": "triggered",
           "cue": "The design and tickets are complete and repository planning documents are checked and committed."
+        }
+      },
+      "substates": {
+        "pr-watch": {
+          "cue": "Enter after opening or updating a planning PR to babysit checks, triage review feedback, and track merge readiness across wake-ups."
         }
       }
     }

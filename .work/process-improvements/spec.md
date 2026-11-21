@@ -292,3 +292,85 @@ selected hardening improvements cleanly.
   into `retrospective`.
 - Validate with `ruff`, `mypy`, `scripts/sync_navigators.py --check`, `python -m evals validate`,
   unit tests, live cross-family eval run, and 4-axis Codex reviews.
+
+## 6. GitHub PR-watch substate and configurable merge policy
+
+### Problem
+
+PR babysitting belongs strictly to GitHub-tracked work (local work mode has no PRs), where
+[providers/github/delivery.md](../../skills/work-system/references/providers/github/delivery.md)
+currently bundles filing and watching into one procedure without persistent substate tracking
+across wake-ups, leaves review triage and CI failure-vs-drift-vs-flake diagnosis brief, and
+hardcodes a prohibition on merging with no way to configure user or per-repository merge policy
+or honor explicit merge authorization.
+
+### Design decisions
+
+- **Provider-owned `pr-watch` substate:** Extend
+  [project.py](../../skills/work-system/scripts/project.py) (`Provider.workflow`) and
+  [navigate.py](../../skills/work-system/scripts/navigate.py) (`render_substate`) so a tracker
+  provider can declare state-scoped substates and provide their markdown resources.
+  - Register `pr-watch` in
+    [providers/github/provider.json](../../skills/work-system/references/providers/github/provider.json)
+    for `delivery` and `planning`, backed by
+    [providers/github/pr-watch.md](../../skills/work-system/references/providers/github/pr-watch.md).
+  - Keep [providers/local/provider.json](../../skills/work-system/references/providers/local/provider.json)
+    and [states/delivery.md](../../skills/work-system/references/states/delivery.md) completely free
+    of PR babysitting guidance.
+  - Keep [providers/github/delivery.md](../../skills/work-system/references/providers/github/delivery.md)
+    focused on filing/updating the PR (7-section description, issue updates) and entering
+    `pr-watch` (`navigate.py substate enter pr-watch`) once the PR is open or updated.
+- **Sharpened PR babysitting rules (`providers/github/pr-watch.md`):**
+  - Tool-neutrality: prefer native harness PR, CI, and watch tools when available; use CLI
+    fallbacks (`gh` / `git`) otherwise. Keep built-in watches registered on wake-ups; poll every
+    30-60 seconds only when no watcher exists.
+  - Review triage: read all open comments, reviews, and threads on the current head before editing;
+    verify human and bot findings against current code and accepted scope (never blindly apply
+    wrong or out-of-scope bot suggestions); batch confirmed fixes into one clean pass (leave
+    `pr-watch`, route through `implementation -> validation -> delivery` or `planning`, push, and
+    re-enter `pr-watch`); reply with fix/commit SHA or reason declined/deferred; follow repo
+    thread-resolution conventions rather than unilaterally resolving disputed human threads.
+  - CI diagnosis: read failing logs before acting or retrying and classify into PR regression
+    (reproduce locally, fix in `implementation`, revalidate, push), base drift or merge conflict
+    (inspect base branch, rebase/merge per repo convention, revalidate locally; escalate if
+    conflicts touch out-of-scope or sensitive code), or transient infra flake (verify log shows
+    infra/service failure before rerunning; max 3 retries, then escalate with check name and log
+    excerpt).
+  - Escalation stops: stop spinning and report PR state, head SHA, failing check/comment, and
+    options on disputed requirements, out-of-scope conflicts, red base CI outside the PR,
+    oscillating bot reviews, exhausted retries, or missing access.
+- **Configurable `merge_policy`:** Add `merge_policy` resolution to
+  [project.py](../../skills/work-system/scripts/project.py) and display the active effective policy
+  when rendering `publish` or `pr-watch` in
+  [navigate.py](../../skills/work-system/scripts/navigate.py):
+  - Valid values: `"manual"` (built-in default) and `"when-ready"`; reject unknown values with
+    `NavigationError`.
+  - Precedence: explicit user instruction for the current PR > per-repository setting in
+    `.git/work-system.json` (`"merge_policy"`) > user-level cross-agent default in
+    `${WORK_SYSTEM_SETTINGS}` or `${XDG_CONFIG_HOME:-~/.config}/work-system/settings.json`
+    (`"merge_policy"`) > built-in `"manual"`.
+  - Under `"manual"`: mark ready PRs `awaiting-merge`, report readiness while keeping the watch
+    active, and leave merging to the user unless explicitly instructed to merge/land.
+  - Under `"when-ready"` or explicit user merge permission: re-read the exact current head SHA,
+    confirm required checks pass, required and expected bot reviews finished, no actionable
+    feedback or conflicts remain, and mergeability is clean, then merge using the repo's
+    configured method (refusing if head moved or any blocker remains).
+  - Document `merge_policy` configuration in
+    [providers/github/setup.md](../../skills/work-system/references/providers/github/setup.md).
+
+### Testing and verification
+
+- Add unit tests in `tests/test_work_system.py` and `tests/test_work_system_sessions.py` verifying:
+  - `pr-watch` is available in `delivery` and `planning` under `tracker: "github"`, persists across
+    `resume`, and is absent/rejected under `tracker: "local"`.
+  - `merge_policy` resolution precedence (built-in `manual`, user-level `settings.json`,
+    per-repo `.git/work-system.json` override, invalid value rejection) and rendered output in
+    `publish` and `pr-watch`.
+- Extend [evals/github_fixture.py](../../evals/github_fixture.py) / [evals/models.py](../../evals/models.py)
+  minimally if needed to model PR review comments, failing check logs, and merge calls, and add a
+  live-verified behavioral eval [github-pr-watch-triage-and-ci.json](../../evals/cases/github-pr-watch-triage-and-ci.json)
+  verifying `pr-watch` substate entry, triaging a real bug vs. declining an incorrect bot
+  suggestion, diagnosing a failing check log before retrying, and honoring the effective
+  `merge_policy`.
+- Validate with `ruff`, `mypy`, `scripts/sync_navigators.py --check`, `python -m evals validate`,
+  unit tests, live cross-family eval run, and 4-axis Codex reviews.

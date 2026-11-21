@@ -1,5 +1,3 @@
-"""Validated case definitions shared by offline tools and live execution."""
-
 from __future__ import annotations
 
 import re
@@ -360,7 +358,11 @@ class CaseSpec(Definition):
     candidate_role: Literal["primary", "implementation-worker"] = "primary"
     local_remote: bool = False
     tracker: Literal["local", "github"] = "local"
+    github_merge_policy: Literal["manual", "when-ready"] | None = None
     github_pr_state: Literal["OPEN", "CLOSED", "MERGED"] | None = "OPEN"
+    github_pr_head: Identifier | None = None
+    github_pr_comments: list[dict[str, str]] = Field(default_factory=list)
+    github_pr_checks: list[dict[str, str]] = Field(default_factory=list)
     github_issue_body: str | None = None
     github_issues: dict[
         Annotated[str, StringConstraints(pattern=r"^[1-9][0-9]*$")], str
@@ -412,6 +414,12 @@ class CaseSpec(Definition):
             raise ValueError("private grading files overlap project files")
         if self.commit_hook is not None and self.commit_hook not in setup_files:
             raise ValueError("commit hook is not a setup file")
+        if self.github_pr_head is not None and (
+            not self.local_remote or self.github_pr_head == "main"
+        ):
+            raise ValueError(
+                "github_pr_head requires local_remote and a non-main branch"
+            )
         for path in all_paths:
             if any(part.casefold() == ".git" for part in path.split("/")):
                 raise ValueError("setup files cannot write .git")

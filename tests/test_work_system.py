@@ -1306,6 +1306,189 @@ class NavigatorTests(unittest.TestCase):
             expected_returncode=2,
         )
 
+    def test_pr_watch_substate_is_github_only_and_persists_across_resume(self) -> None:
+        pr_watch_body = (PROVIDERS_ROOT / "github" / "pr-watch.md").read_text().strip()
+        with tempfile.TemporaryDirectory() as directory:
+            cwd = Path(directory)
+            conv = str(uuid.uuid4())
+            env = {
+                **os.environ,
+                "CODEX_HOME": str(self.inspection_root / "codex-home"),
+                "WORK_SYSTEM_SETTINGS": str(cwd / "user-settings.json"),
+            }
+
+            def run_in(
+                *args: str, expected_returncode: int = 0
+            ) -> subprocess.CompletedProcess[str]:
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        str(NAVIGATOR_PATH),
+                        *args,
+                        "--conversation",
+                        conv,
+                    ],
+                    cwd=cwd,
+                    env=env,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, expected_returncode, result.stderr)
+                return result
+
+            run_in("start", "tweak")
+            run_in("move", "tweak", "discovery", "implementation")
+            run_in("move", "tweak", "implementation", "validation")
+            local_delivery = run_in("move", "tweak", "validation", "delivery").stdout
+            self.assertNotIn("`pr-watch`", local_delivery)
+            run_in("substate", "enter", "pr-watch", expected_returncode=2)
+            run_in("cancel")
+
+            (cwd / ".work").mkdir(exist_ok=True)
+            (cwd / ".work" / "project.json").write_text(
+                json.dumps({"tracker": "github", "repository": "owner/repo"}),
+                encoding="utf-8",
+            )
+            run_in("start", "tweak")
+            run_in("move", "tweak", "discovery", "implementation")
+            run_in("move", "tweak", "implementation", "validation")
+            gh_delivery = run_in("move", "tweak", "validation", "delivery").stdout
+            self.assertIn("`pr-watch`", gh_delivery)
+            self.assertIn("Merge policy: `manual` (default;", gh_delivery)
+
+            entered = run_in("substate", "enter", "pr-watch").stdout
+            self.assertIn(pr_watch_body, entered)
+            self.assertIn("Merge policy: `manual` (default;", entered)
+
+            resumed = run_in("resume").stdout
+            self.assertIn(pr_watch_body, resumed)
+            run_in("move", "tweak", "delivery", "implementation", expected_returncode=2)
+
+            left = run_in("substate", "leave").stdout
+            self.assertNotIn(pr_watch_body, left)
+            run_in("move", "tweak", "delivery", "implementation")
+
+    def test_merge_policy_resolution_precedence_and_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            cwd = Path(directory)
+            user_settings = cwd / "user-settings.json"
+            (cwd / ".work").mkdir(exist_ok=True)
+            repo_settings = cwd / ".work" / "project.json"
+            repo_settings.write_text(
+                json.dumps({"tracker": "github", "repository": "owner/repo"}),
+                encoding="utf-8",
+            )
+            env = {
+                **os.environ,
+                "CODEX_HOME": str(self.inspection_root / "codex-home"),
+                "CODEX_THREAD_ID": str(uuid.uuid4()),
+                "WORK_SYSTEM_SETTINGS": str(user_settings),
+            }
+
+            def resume_delivery(
+                expected_returncode: int = 0,
+                custom_env: dict[str, str] | None = None,
+            ) -> subprocess.CompletedProcess[str]:
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        str(NAVIGATOR_PATH),
+                        "resume",
+                        "tweak",
+                        "delivery",
+                    ],
+                    cwd=cwd,
+                    env=custom_env if custom_env is not None else env,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, expected_returncode, result.stderr)
+                return result
+
+            with self.subTest(case="built-in-default-manual"):
+                self.assertIn(
+                    "Merge policy: `manual` (default;", resume_delivery().stdout
+                )
+
+            with self.subTest(case="xdg-fallback-when-ready"):
+                xdg_home = cwd / "xdg-config"
+                xdg_file = xdg_home / "work-system" / "settings.json"
+                xdg_file.parent.mkdir(parents=True, exist_ok=True)
+                xdg_file.write_text(
+                    json.dumps({"merge_policy": "when-ready"}), encoding="utf-8"
+                )
+                xdg_env = {k: v for k, v in env.items() if k != "WORK_SYSTEM_SETTINGS"}
+                xdg_env["XDG_CONFIG_HOME"] = str(xdg_home)
+                out = resume_delivery(custom_env=xdg_env).stdout
+                self.assertIn(
+                    f"Merge policy: `when-ready` (user settings: {xdg_file}", out
+                )
+
+            with self.subTest(case="user-default-when-ready"):
+                user_settings.write_text(
+                    json.dumps({"merge_policy": "when-ready"}), encoding="utf-8"
+                )
+                out = resume_delivery().stdout
+                self.assertIn("Merge policy: `when-ready` (user settings:", out)
+
+            with self.subTest(case="corrupt-user-json-rejected"):
+                user_settings.write_text("{not valid json", encoding="utf-8")
+                err = resume_delivery(expected_returncode=2)
+                self.assertIn("Cannot read", err.stderr)
+
+            with self.subTest(case="non-object-user-json-rejected"):
+                user_settings.write_text("[]", encoding="utf-8")
+                err = resume_delivery(expected_returncode=2)
+                self.assertIn(f"Invalid {user_settings}", err.stderr)
+
+            user_settings.write_text(
+                json.dumps({"merge_policy": "when-ready"}), encoding="utf-8"
+            )
+
+            with self.subTest(case="repo-override-manual"):
+                repo_settings.write_text(
+                    json.dumps(
+                        {
+                            "tracker": "github",
+                            "repository": "owner/repo",
+                            "merge_policy": "manual",
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                out = resume_delivery().stdout
+                self.assertIn("Merge policy: `manual` (project settings:", out)
+
+            with self.subTest(case="invalid-merge-policy-rejected"):
+                repo_settings.write_text(
+                    json.dumps(
+                        {
+                            "tracker": "github",
+                            "repository": "owner/repo",
+                            "merge_policy": "yolo",
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                err = resume_delivery(expected_returncode=2)
+                self.assertIn("Invalid merge_policy", err.stderr)
+
+            with self.subTest(case="non-string-merge-policy-rejected"):
+                repo_settings.write_text(
+                    json.dumps(
+                        {
+                            "tracker": "github",
+                            "repository": "owner/repo",
+                            "merge_policy": 123,
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                err = resume_delivery(expected_returncode=2)
+                self.assertIn("Invalid merge_policy", err.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
