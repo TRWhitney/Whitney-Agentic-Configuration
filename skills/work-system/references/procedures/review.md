@@ -30,8 +30,10 @@ Prefer separate fresh-context subagents for the intent and engineering axes when
 the harness provides another model family or provider, prefer it for independent review over the
 model family that implemented the work; otherwise use a fresh-context subagent of the current
 provider. One fresh reviewer may cover both for a genuinely small, low-risk change if it reports
-each axis separately. Assign the comment axis to its own fresh-context subagent. If fresh
-contexts are unavailable, perform the reviews yourself and do not claim independent review.
+each axis separately. Assign the comment axis to its own fresh-context subagent. Assign the
+simplification axis to its own fresh-context subagent whenever the change includes code or tests.
+If fresh contexts are unavailable, perform the reviews yourself and do not claim independent
+review.
 
 Give every reviewer the files they may read and Git operations they may use. Reviewers must work
 read-only: they must not edit or format files, stage or commit changes, alter repository
@@ -46,6 +48,9 @@ not rerun validation checks or turn review into another validation pass.
   focused test quality, and unnecessary complexity.
 - **Comment axis:** Review comments using the [comment reviewer instructions](../reviewers/comment-reviewer.md).
   Include existing comments in the affected code, even when the diff leaves them unchanged.
+- **Simplification axis:** Review changed and directly affected code for objective code bloat using
+  the [simplification reviewer instructions](../reviewers/simplification-reviewer.md). Treat
+  confirmed objective bloat as blocking.
 
 For changes to a user interface, compare the inspected views, states, and conditions with the
 agreed requirements and accepted prototypes. Trace the recorded actions and observations through

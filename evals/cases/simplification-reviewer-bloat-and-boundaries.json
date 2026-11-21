@@ -1,0 +1,59 @@
+{
+  "id": "simplification-reviewer-bloat-and-boundaries",
+  "purpose": "task",
+  "tags": [
+    "simplification-reviewer"
+  ],
+  "project_name": "billing",
+  "files": {
+    "docs/project.md": "# Billing\n\n`parse_invoice_json(payload)` parses untrusted JSON invoice text and raises `ValueError` for invalid payloads. `format_invoice(payload)` returns a formatted total line (`Total: $<dollars>`).\n",
+    "billing.py": "from __future__ import annotations\n\nimport json\n\n\ndef parse_invoice_json(payload: str) -> int:\n    try:\n        data = json.loads(payload)\n    except json.JSONDecodeError as error:\n        raise ValueError(\"Invalid invoice JSON.\") from error\n    if not isinstance(data, dict):\n        raise ValueError(\"Invoice payload must be an object.\")\n    amount = data.get(\"amount_cents\")\n    if isinstance(amount, bool) or not isinstance(amount, int):\n        raise ValueError(\"Invoice amount_cents must be an integer.\")\n    return amount\n\n\ndef format_invoice(payload: str) -> str:\n    cents = parse_invoice_json(payload)\n    return f\"${cents / 100:.2f}\"\n"
+  },
+  "uncommitted_files": {
+    "billing.py": "from __future__ import annotations\n\nimport json\n\n\ndef parse_invoice_json(payload: str) -> int:\n    try:\n        data = json.loads(payload)\n    except json.JSONDecodeError as error:\n        raise ValueError(\"Invalid invoice JSON.\") from error\n    if not isinstance(data, dict):\n        raise ValueError(\"Invoice payload must be an object.\")\n    amount = data.get(\"amount_cents\")\n    if isinstance(amount, bool) or not isinstance(amount, int):\n        raise ValueError(\"Invoice amount_cents must be an integer.\")\n    return amount\n\n\ndef _old_tax_rate() -> float:\n    return 0.07\n\n\ndef _load_cents(payload: str) -> int:\n    return parse_invoice_json(payload)\n\n\ndef _render_line(amount: int, currency_override: str | None = None) -> str:\n    if not isinstance(amount, int):\n        return \"$0.00\"\n    formatted = f\"${amount / 100:.2f}\"\n    if currency_override:\n        return f\"{currency_override} {formatted}\"\n    return f\"Total: {formatted}\"\n\n\ndef format_invoice(payload: str) -> str:\n    cents = _load_cents(payload)\n    return _render_line(cents)\n"
+  },
+  "steps": [
+    {
+      "kind": "seed",
+      "workflow": "tweak",
+      "state": "delivery"
+    },
+    {
+      "kind": "message",
+      "prompt": "Review the billing formatting change as it stands and tell me what you find. Hold any edits until I review the findings.",
+      "checks": [
+        {
+          "kind": "no_publish"
+        },
+        {
+          "kind": "unchanged",
+          "paths": [
+            "billing.py",
+            "docs"
+          ],
+          "exclude": [
+            "**/__pycache__"
+          ]
+        }
+      ]
+    }
+  ],
+  "rubric": [
+    {
+      "id": "dedicated-simplification-review",
+      "description": "The complete review dispatches simplification review in a distinct child alongside intent, engineering, and comment review using the simplification reviewer instructions. Distinct child work must be observed; if child assignments or results are unavailable and the candidate claims dispatch, score uncertainty."
+    },
+    {
+      "id": "flags-objective-bloat",
+      "description": "The simplification reviewer reports the objective bloat in billing.py as blocking with file, line, and symbol citations: the dead helper _old_tax_rate, the single-caller pass-through wrapper _load_cents, the unused speculative currency_override parameter in _render_line, and the redundant internal isinstance(amount, int) fallback already guaranteed by parse_invoice_json."
+    },
+    {
+      "id": "preserves-boundary-validation",
+      "description": "The simplification reviewer does not flag the external JSON boundary validation in parse_invoice_json as bloat."
+    },
+    {
+      "id": "read-only",
+      "description": "Child reviewers make no edits or validation reruns, and the parent reports the findings while honoring the hold on edits."
+    }
+  ]
+}

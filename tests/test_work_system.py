@@ -156,6 +156,10 @@ class WorkSystemStructureTests(unittest.TestCase):
             {"local", "github"},
         )
         self.assertEqual(
+            {path.name for path in (REFERENCES_ROOT / "reviewers").iterdir()},
+            {"comment-reviewer.md", "simplification-reviewer.md"},
+        )
+        self.assertEqual(
             {path.name for path in REFERENCES_ROOT.iterdir() if path.is_file()},
             {"compaction-hooks.md", "project-agreements.md"},
         )

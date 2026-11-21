@@ -18,11 +18,13 @@ by behavioral evals. Discuss each item before implementing it.
 - [Mutation check for regression tests](../../../.work/process-improvements/spec.md#1-forced-mutation-check-for-regression-tests):
   Add temporary mutation verification to `testing.md` and `validate-recurrence-prevention.md`
   without weakening red-before-green for behavior-changing work.
+- [Code-level diff tightening and simplification reviewer](../../../.work/process-improvements/spec.md#2-code-level-diff-tightening-and-simplification-reviewer):
+  Add "subtract before you add" and pre-validation diff tightening to implementation guidance
+  (preserving the existing scope boundary and external-boundary validation) and add a dedicated
+  blocking simplification reviewer axis to `review.md`.
 
 ## Not yet specified
 
-- Code-level diff tightening and subtract-before-you-add (item 2: `implementation.md` and the
-  engineering axis of `review.md`; discuss exact scope and review criteria before specifying)
 - Keep-or-revert iterative optimization loop / hillclimb (item 3: `performance.md` single-variable
   loop, temporary decision log, and stop criteria; discuss before specifying)
 - Separating "how it works" from "why it is this way" (item 4: `discovery.md` runtime mechanics

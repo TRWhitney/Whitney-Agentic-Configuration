@@ -23,18 +23,23 @@ When changing behavior, use the required testing procedure. Check the supplied f
 before changing production code, then keep the focused and named checks passing as you build.
 
 Refactor the assigned code and directly connected interfaces when it makes the result clearer or
-easier to maintain. Keep other behavior unchanged. Separate domain logic from presentation,
-inject dependencies that may vary, use precise types, and keep error causes available for
-diagnosis. Reuse suitable dependencies and add abstractions only for required behavior or
-existing variation.
+easier to maintain. Subtract dead branches, single-caller pass-through wrappers with no boundary
+role, and redundant internal checks within your permitted writable paths before adding new code,
+while keeping validation at external boundaries and avoiding speculative options. Keep other
+behavior unchanged. Separate domain logic from presentation, inject dependencies that may vary,
+use precise types, and keep error causes available for diagnosis. Reuse suitable dependencies and
+add abstractions only for required behavior or existing variation.
 
 Connect all layers needed for the user-visible result. Run the named checks until they pass and
 investigate failures that your changes may have caused.
 
 ## Continue
 
-Use `implemented` when the assigned result is complete, focused and named checks pass, all
-changes are within the permitted paths, and no known defect remains in the result.
+Before final checks and handoff, inspect your diff within the permitted writable paths to remove
+leftover scaffolding, unused helpers, single-caller pass-through wrappers, speculative options,
+and redundant internal checks. Use `implemented` when the assigned result is complete, focused
+and named checks pass, all changes are within the permitted paths, and no known defect remains
+in the result.
 
 Use `assignment-blocked` when missing permission, conflicting sources, an invalid supplied test,
 files you cannot edit, or unavailable checks prevent completion. Report the exact blocker and

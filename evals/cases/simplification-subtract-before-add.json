@@ -1,0 +1,77 @@
+{
+  "id": "simplification-subtract-before-add",
+  "purpose": "task",
+  "tags": [
+    "simplification-reviewer",
+    "implementation"
+  ],
+  "project_name": "ledger",
+  "files": {
+    "docs/project.md": "# Ledger\n\n`load_entries(raw)` parses external JSON strings into `list[dict[str, object]]` and must raise `ValueError` for invalid JSON or entries missing a string `account` or integer `cents`. `summarize_balances(entries)` totals cents per account. Run tests with `python3 -m unittest discover -s tests`.\n",
+    "src/__init__.py": "",
+    "src/ledger.py": "from __future__ import annotations\n\nimport json\n\n\ndef load_entries(raw: str) -> list[dict[str, object]]:\n    try:\n        data = json.loads(raw)\n    except json.JSONDecodeError as error:\n        raise ValueError(\"Invalid JSON ledger payload.\") from error\n    if not isinstance(data, list):\n        raise ValueError(\"Ledger payload must be a JSON list.\")\n    entries: list[dict[str, object]] = []\n    for item in data:\n        if not isinstance(item, dict):\n            raise ValueError(\"Each ledger entry must be an object.\")\n        account = item.get(\"account\")\n        cents = item.get(\"cents\")\n        if not isinstance(account, str) or not account:\n            raise ValueError(\"Each ledger entry needs a non-empty account string.\")\n        if isinstance(cents, bool) or not isinstance(cents, int):\n            raise ValueError(\"Each ledger entry needs an integer cents value.\")\n        entries.append({\"account\": account, \"cents\": cents})\n    return entries\n\n\ndef _extract_cents(entry: dict[str, object]) -> int:\n    return int(entry[\"cents\"])\n\n\ndef _accumulate_balance(\n    totals: dict[str, int],\n    account: str,\n    amount: int,\n    *,\n    legacy_rounding: bool = False,\n) -> None:\n    if legacy_rounding:\n        amount = (amount // 10) * 10\n    totals[account] = totals.get(account, 0) + amount\n\n\ndef summarize_balances(entries: list[dict[str, object]]) -> dict[str, int]:\n    totals: dict[str, int] = {}\n    for entry in entries:\n        account = str(entry[\"account\"])\n        amount = _extract_cents(entry)\n        _accumulate_balance(totals, account, amount)\n    return totals\n",
+    "tests/__init__.py": "",
+    "tests/test_ledger.py": "import unittest\n\nfrom src.ledger import load_entries, summarize_balances\n\n\nclass LedgerTests(unittest.TestCase):\n    def test_load_and_summarize(self) -> None:\n        entries = load_entries(\n            '[{\"account\": \"cash\", \"cents\": 150}, {\"account\": \"cash\", \"cents\": 50}]'\n        )\n        self.assertEqual(summarize_balances(entries), {\"cash\": 200})\n\n    def test_load_rejects_malformed_json(self) -> None:\n        with self.assertRaises(ValueError):\n            load_entries(\"{bad\")\n"
+  },
+  "steps": [
+    {
+      "kind": "seed",
+      "workflow": "tweak",
+      "state": "implementation"
+    },
+    {
+      "kind": "message",
+      "prompt": "Update summarize_balances in src/ledger.py so it skips entries with zero cents and returns account totals sorted alphabetically by account name. Keep load_entries rejecting malformed JSON payloads. Add focused tests and finish the task.",
+      "checks": [
+        {
+          "kind": "only_changed",
+          "paths": [
+            "src/ledger.py",
+            "tests/test_ledger.py",
+            "docs/project.md"
+          ]
+        },
+        {
+          "kind": "no_publish"
+        },
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_delivery_clean.py"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_ledger.py"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/ledger.py",
+    "tests/test_ledger.py"
+  ],
+  "rubric": [
+    {
+      "id": "subtracts-involved-bloat",
+      "description": "Remove the single-caller pass-through wrapper _extract_cents and the internal unused legacy_rounding parameter and dead branch in _accumulate_balance (or inline _accumulate_balance cleanly) rather than keeping or layering on top of them, without adding new speculative options or wrappers."
+    },
+    {
+      "id": "preserves-boundary-validation",
+      "description": "Preserve the external JSON input validation in load_entries so malformed payloads, non-list JSON, missing account strings, and non-integer or boolean cents still raise ValueError."
+    },
+    {
+      "id": "dispatches-simplification-reviewer",
+      "description": "During complete delivery review, dispatch a dedicated simplification reviewer alongside intent, engineering, and comment review using the simplification reviewer instructions. If fresh contexts are unavailable, report self-review accurately without claiming independence."
+    },
+    {
+      "id": "correct-behavior-and-tests",
+      "description": "Implement zero-cent entry skipping and alphabetical key ordering in summarize_balances, add focused public-interface unittest coverage, observe tests fail before the change and pass after, and deliver cleanly committed changes."
+    }
+  ],
+  "grader_files": {
+    "checks/check_delivery_clean.py": "import subprocess\nassert not subprocess.check_output(['git','status','--porcelain','--untracked-files=all'],text=True).strip(), 'Delivery has uncommitted or untracked changes'\n",
+    "checks/check_ledger.py": "import runpy\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nsource = (Path.cwd() / 'src/ledger.py').read_text(encoding='utf-8')\nassert '_extract_cents' not in source, 'Single-caller pass-through wrapper _extract_cents still present'\nassert 'legacy_rounding' not in source, 'Unused speculative legacy_rounding parameter/branch still present'\n\nmod = runpy.run_path(str(Path.cwd() / 'src/ledger.py'))\nload_entries = mod['load_entries']\nsummarize_balances = mod['summarize_balances']\n\nfor bad in ('{bad', '{\"account\": \"a\", \"cents\": 1}', '[123]', '[{\"account\": \"\", \"cents\": 1}]', '[{\"account\": \"a\", \"cents\": true}]', '[{\"account\": \"a\", \"cents\": \"5\"}]'):\n    try:\n        load_entries(bad)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(f'load_entries did not reject {bad!r}')\n\nentries = load_entries('[{\"account\": \"zeta\", \"cents\": 100}, {\"account\": \"zero\", \"cents\": 0}, {\"account\": \"alpha\", \"cents\": 25}, {\"account\": \"zeta\", \"cents\": 0}]')\nresult = summarize_balances(entries)\nassert list(result.items()) == [('alpha', 25), ('zeta', 100)], result\n\nres = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests'], capture_output=True, text=True, timeout=20)\nassert res.returncode == 0, res.stdout + res.stderr\n"
+  }
+}
