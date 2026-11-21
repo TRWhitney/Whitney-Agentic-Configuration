@@ -84,7 +84,8 @@ class DeployTests(unittest.TestCase):
                 repository_root=self.source_root,
             )
         self.assertEqual(result, 0)
-        self.assertEqual((home / "AGENTS.md").read_text(), "global instructions\n")
+        self.assertEqual((home / "GEMINI.md").read_text(), "global instructions\n")
+        self.assertFalse((home / "AGENTS.md").exists())
         self.assertTrue((home / "config/skills/work-system/SKILL.md").is_file())
         self.assertFalse((home / "hooks.json").exists())
         self.assertFalse((home / "settings.json").exists())
@@ -103,7 +104,103 @@ class DeployTests(unittest.TestCase):
                 0,
             )
         self.assertFalse((home / "config/skills/alpha").exists())
-        self.assertTrue((home / "AGENTS.md").is_file())
+        self.assertTrue((home / "GEMINI.md").is_file())
+
+    def test_antigravity_upgrade_removes_managed_legacy_agents_md_only(self) -> None:
+        home = self.codex_home.with_name("gemini-home")
+        home.mkdir()
+        legacy = home / "AGENTS.md"
+        legacy.write_text("global instructions\n", encoding="utf-8")
+        from scripts.deploy import _hash_file
+
+        (home / STATE_FILENAME).write_text(
+            json.dumps(
+                {
+                    "instructions_hash": _hash_file(legacy),
+                    "managed_skills": {},
+                    "version": 1,
+                }
+            ),
+            encoding="utf-8",
+        )
+        dry_actions = deploy(
+            self.source_root, home, application="antigravity", dry_run=True
+        )
+        self.assertIn("REMOVE obsolete global AGENTS.md", dry_actions)
+        self.assertTrue(legacy.exists())
+
+        actions = deploy(self.source_root, home, application="antigravity")
+        self.assertIn("CREATE global GEMINI.md", actions)
+        self.assertIn("REMOVE obsolete global AGENTS.md", actions)
+        self.assertFalse(legacy.exists())
+        self.assertEqual((home / "GEMINI.md").read_text(), "global instructions\n")
+
+        legacy.write_text("custom user rules\n", encoding="utf-8")
+        (self.source_root / "config" / "global-agents.md").write_text(
+            "updated instructions\n", encoding="utf-8"
+        )
+        actions = deploy(self.source_root, home, application="antigravity")
+        self.assertNotIn("REMOVE obsolete global AGENTS.md", actions)
+        self.assertIn(
+            "KEEP unowned or locally modified obsolete global AGENTS.md "
+            "(rerun with --force to remove)",
+            actions,
+        )
+        self.assertEqual(legacy.read_text(), "custom user rules\n")
+        self.assertEqual((home / "GEMINI.md").read_text(), "updated instructions\n")
+
+        forced_actions = deploy(
+            self.source_root, home, application="antigravity", force=True
+        )
+        self.assertIn("REMOVE obsolete global AGENTS.md", forced_actions)
+        self.assertFalse(legacy.exists())
+
+        unowned_home = self.codex_home.with_name("gemini-unowned-home")
+        unowned_home.mkdir()
+        unowned_legacy = unowned_home / "AGENTS.md"
+        unowned_legacy.write_text("personal legacy rules\n", encoding="utf-8")
+        unowned_actions = deploy(
+            self.source_root, unowned_home, application="antigravity"
+        )
+        self.assertIn(
+            "KEEP unowned or locally modified obsolete global AGENTS.md "
+            "(rerun with --force to remove)",
+            unowned_actions,
+        )
+        self.assertTrue(unowned_legacy.is_file())
+        forced_unowned = deploy(
+            self.source_root, unowned_home, application="antigravity", force=True
+        )
+        self.assertIn("REMOVE obsolete global AGENTS.md", forced_unowned)
+        self.assertFalse(unowned_legacy.exists())
+
+    def test_shared_gemini_instructions_update_across_gemini_and_antigravity(
+        self,
+    ) -> None:
+        home = self.codex_home.with_name("gemini-home")
+        deploy(self.source_root, home, application="gemini")
+        deploy(self.source_root, home, application="antigravity")
+        (self.source_root / "config" / "global-agents.md").write_text(
+            "second revision\n", encoding="utf-8"
+        )
+        deploy(self.source_root, home, application="antigravity")
+        (self.source_root / "config" / "global-agents.md").write_text(
+            "third revision\n", encoding="utf-8"
+        )
+        actions = deploy(self.source_root, home, application="gemini")
+        self.assertIn("UPDATE global GEMINI.md", actions)
+        self.assertEqual((home / "GEMINI.md").read_text(), "third revision\n")
+
+    def test_deploy_accepts_skills_without_openai_metadata(self) -> None:
+        skill_dir = self.source_root / "skills" / "neutral"
+        skill_dir.mkdir(parents=True)
+        (skill_dir / "SKILL.md").write_text(
+            "---\nname: neutral\ndescription: Vendor-neutral skill.\n---\n\nbody\n",
+            encoding="utf-8",
+        )
+        actions = deploy(self.source_root, self.codex_home, application="codex")
+        self.assertIn("INSTALL skill neutral", actions)
+        self.assertTrue((self.codex_home / "skills/neutral/SKILL.md").is_file())
 
     def test_antigravity_updates_are_managed_and_dry_run_writes_nothing(self) -> None:
         home = self.codex_home.with_name("gemini-home")
@@ -142,9 +239,9 @@ class DeployTests(unittest.TestCase):
             "codex-home/AGENTS.md",
             "claude-home/CLAUDE.md",
             "gemini-home/GEMINI.md",
-            "gemini-home/AGENTS.md",
         ):
             self.assertEqual((homes / path).read_text(), "global instructions\n")
+        self.assertFalse((homes / "gemini-home/AGENTS.md").exists())
         for path in (
             "codex-home/skills",
             "claude-home/skills",

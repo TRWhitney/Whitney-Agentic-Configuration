@@ -14,7 +14,7 @@ The default command deploys the guidance in `config/global-agents.md`, the skill
 | Codex | `~/.codex/AGENTS.md` | `~/.codex/skills/` |
 | Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills/` |
 | Gemini CLI | `~/.gemini/GEMINI.md` | `~/.gemini/skills/` |
-| Antigravity in T3 Code | `~/.gemini/AGENTS.md` | `~/.gemini/config/skills/` |
+| Antigravity in T3 Code | `~/.gemini/GEMINI.md` | `~/.gemini/config/skills/` |
 
 These are personal configuration locations, shared across projects. Deployment prepares files
 for Claude and Gemini even when their executables are not installed. It does not install or
@@ -45,8 +45,11 @@ The native personal locations are documented in
 ## Gemini in T3 Code
 
 The installed T3 Code build `0.1.12-nightly.20261120.5009` supports Gemini through its
-Antigravity provider. T3 Code links global instructions and skills from the Antigravity
-locations above into its private profile. It reads the real `~/.gemini` directory, so a
+Antigravity provider. T3 Code links `~/.gemini/GEMINI.md` and `~/.gemini/config/skills/` into
+its private profile. Because Antigravity reads both `GEMINI.md` and `AGENTS.md`, Gemini CLI and
+Antigravity share `~/.gemini/GEMINI.md` so global rules are loaded once. Upgrading from an older
+Antigravity deployment removes a previously managed `~/.gemini/AGENTS.md` while leaving locally
+edited or unowned copies untouched. T3 Code reads the real `~/.gemini` directory, so a
 `--gemini-home` override is useful for isolated deployment checks rather than changing where
 T3 Code looks.
 
@@ -54,10 +57,12 @@ In T3 Code Settings, add or enable Antigravity, install it if prompted, and sign
 Google account or select Gemini API key authentication. Select a Gemini model for the thread.
 Provider installation and authentication are separate from deploying this repository's files.
 
-Work-system supports manual workflow recovery in Gemini and Antigravity. If the navigator
-cannot detect a conversation ID, use `--conversation <id>` with a unique, stable ID for the
-thread, as described in its skill instructions. Subsequent commands preserve that argument.
-Automatic compaction hook setup currently targets Codex and Claude Code only.
+Work-system detects Antigravity conversations automatically through `ANTIGRAVITY_CONVERSATION_ID`
+(with `T3CODE_THREAD_ID` as a fallback) and stores state under `$GEMINI_HOME/work-system/state/`
+(or `~/.gemini/work-system/state/` when `GEMINI_HOME` is unset). If a runtime provides no
+conversation ID, pass `--conversation <id>` with a unique, stable ID for the thread; subsequent
+commands preserve that argument. Automatic compaction hook setup currently targets Codex and
+Claude Code only.
 
 ## Repository project records
 

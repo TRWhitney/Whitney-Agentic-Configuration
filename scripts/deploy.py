@@ -39,6 +39,7 @@ class Application:
     instructions: str
     skills: Path
     state_filename: str = STATE_FILENAME
+    legacy_instructions: tuple[str, ...] = ()
 
 
 APPLICATIONS = {
@@ -47,7 +48,11 @@ APPLICATIONS = {
     "gemini": Application(
         "GEMINI.md", Path("skills"), ".whitney-workflow-deployment-gemini.json"
     ),
-    "antigravity": Application("AGENTS.md", Path("config/skills")),
+    "antigravity": Application(
+        "GEMINI.md",
+        Path("config/skills"),
+        legacy_instructions=("AGENTS.md",),
+    ),
 }
 
 
@@ -101,12 +106,10 @@ def _hash_tree(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _validate_skill(name: str, skill_dir: Path, *, require_metadata: bool) -> None:
+def _validate_skill(name: str, skill_dir: Path) -> None:
     skill_file = skill_dir / "SKILL.md"
-    metadata_file = skill_dir / "agents" / "openai.yaml"
-    if not skill_file.is_file() or (require_metadata and not metadata_file.is_file()):
-        required = "SKILL.md and agents/openai.yaml" if require_metadata else "SKILL.md"
-        _fail(f"Skill {name} must contain {required}")
+    if not skill_file.is_file():
+        _fail(f"Skill {name} must contain SKILL.md")
     skill_text = skill_file.read_text(encoding="utf-8")
     frontmatter_match = FRONTMATTER_PATTERN.match(skill_text)
     name_match = (
@@ -138,13 +141,13 @@ def _validate_sources(
         name = skill_dir.name
         if SKILL_NAME_PATTERN.fullmatch(name) is None:
             _fail(f"Invalid skill directory name: {name}")
-        _validate_skill(name, skill_dir, require_metadata=True)
+        _validate_skill(name, skill_dir)
         skills[name] = skill_dir
     for name, skill_dir in sorted((external_skills or {}).items()):
         if name in skills:
             _fail(f"External skill conflicts with repository skill: {name}")
         _reject_symlinks(skill_dir)
-        _validate_skill(name, skill_dir, require_metadata=False)
+        _validate_skill(name, skill_dir)
         skills[name] = skill_dir
     if not skills:
         _fail("No deployable skills found")
@@ -588,6 +591,32 @@ def purge_skills(
     return actions
 
 
+def _managed_instruction_hashes(
+    config_home: Path,
+    application: str,
+    previous_instructions_hash: str | None,
+) -> set[str]:
+    hashes = (
+        {previous_instructions_hash}
+        if previous_instructions_hash is not None
+        else set()
+    )
+    app_spec = _application(application)
+    for other_name, other_spec in APPLICATIONS.items():
+        if (
+            other_name == application
+            or other_spec.instructions != app_spec.instructions
+            or other_spec.state_filename == app_spec.state_filename
+        ):
+            continue
+        other_state = config_home / other_spec.state_filename
+        if other_state.is_file() and not other_state.is_symlink():
+            other_hash, _ = _load_state(other_state)
+            if other_hash is not None:
+                hashes.add(other_hash)
+    return hashes
+
+
 def _deploy_validated(
     source_root: Path,
     config_home: Path,
@@ -598,8 +627,12 @@ def _deploy_validated(
     dry_run: bool = False,
     force: bool = False,
 ) -> tuple[str, ...]:
-    state_path = config_home / _application(application).state_filename
+    app_spec = _application(application)
+    state_path = config_home / app_spec.state_filename
     previous_instructions_hash, previous_hashes = _load_state(state_path)
+    managed_instruction_hashes = _managed_instruction_hashes(
+        config_home, application, previous_instructions_hash
+    )
     destination_skills = _skills_destination(config_home, application)
     if destination_skills.is_symlink():
         _fail(f"Refusing symlinked skills destination: {destination_skills}")
@@ -609,7 +642,7 @@ def _deploy_validated(
     source_instructions_hash = _hash_file(instructions)
     actions: list[str] = []
 
-    instruction_name = _application(application).instructions
+    instruction_name = app_spec.instructions
     destination_instructions = config_home / instruction_name
     if destination_instructions.is_symlink():
         _fail(f"Invalid global instruction destination: {destination_instructions}")
@@ -617,22 +650,46 @@ def _deploy_validated(
         actions.append(f"CREATE global {instruction_name}")
     elif not destination_instructions.is_file():
         _fail(f"Invalid global instruction destination: {destination_instructions}")
-    elif previous_instructions_hash is None and source_instructions_hash == _hash_file(
+    elif not managed_instruction_hashes and source_instructions_hash == _hash_file(
         destination_instructions
     ):
         actions.append(f"ADOPT identical global {instruction_name}")
     elif source_instructions_hash != _hash_file(destination_instructions):
         destination_instructions_hash = _hash_file(destination_instructions)
-        if previous_instructions_hash is None and not force:
+        if not managed_instruction_hashes and not force:
             _fail(
                 f"Refusing to overwrite unowned {instruction_name}; rerun with --force"
             )
-        if destination_instructions_hash != previous_instructions_hash and not force:
+        if (
+            destination_instructions_hash not in managed_instruction_hashes
+            and not force
+        ):
             _fail(
                 f"Refusing to overwrite locally modified {instruction_name}; "
                 "rerun with --force"
             )
         actions.append(f"UPDATE global {instruction_name}")
+
+    legacy_removals: list[Path] = []
+    for legacy_name in app_spec.legacy_instructions:
+        legacy_path = config_home / legacy_name
+        if not legacy_path.exists() and not legacy_path.is_symlink():
+            continue
+        if legacy_path.is_symlink() or not legacy_path.is_file():
+            actions.append(f"KEEP non-regular obsolete global {legacy_name}")
+            continue
+        matches_previous = (
+            previous_instructions_hash is not None
+            and _hash_file(legacy_path) == previous_instructions_hash
+        )
+        if matches_previous or force:
+            actions.append(f"REMOVE obsolete global {legacy_name}")
+            legacy_removals.append(legacy_path)
+        else:
+            actions.append(
+                f"KEEP unowned or locally modified obsolete global {legacy_name} "
+                "(rerun with --force to remove)"
+            )
 
     for name, source_hash in source_hashes.items():
         destination = destination_skills / name
@@ -693,6 +750,8 @@ def _deploy_validated(
         for action in actions
     ):
         _atomic_copy_file(instructions, destination_instructions)
+    for legacy_path in legacy_removals:
+        legacy_path.unlink(missing_ok=True)
     for name, skill_dir in source_skills.items():
         if any(
             action in {f"INSTALL skill {name}", f"UPDATE skill {name}"}
