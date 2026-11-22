@@ -1,11 +1,26 @@
 {
   "agents": {
-    "panels": {},
+    "panels": {
+      "default": {
+        "members": [
+          "codex-gpt-6.2-sol-high",
+          "antigravity-gemini-4-neon-high",
+          "antigravity-claude-opus-5-5-high"
+        ]
+      }
+    },
     "primary": {
       "mode": "switch",
       "workflows": {}
     },
     "profiles": {
+      "antigravity-claude-opus-5-5-high": {
+        "model": "claude-opus-5-5",
+        "options": {
+          "thought_level": "high"
+        },
+        "provider": "antigravity"
+      },
       "antigravity-gemini-4-neon-high": {
         "model": "gemini-4-neon",
         "options": {

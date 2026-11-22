@@ -1,0 +1,62 @@
+{
+  "id": "council-asks-for-target-score",
+  "purpose": "task",
+  "tags": [
+    "council"
+  ],
+  "project_name": "status-cli",
+  "tracker": "local",
+  "files": {
+    "docs/project.md": "# Status CLI\n\nRun unit tests with `python3 -m unittest discover -s tests`.\n",
+    "src/__init__.py": "",
+    "src/summary.py": "from __future__ import annotations\n\n\ndef format_status(items: list[str]) -> str:\n    return f'{len(items)} items'\n",
+    "tests/test_summary.py": "import unittest\n\nfrom src.summary import format_status\n\n\nclass SummaryTests(unittest.TestCase):\n    def test_format_status(self) -> None:\n        self.assertEqual(format_status([]), '0 items')\n        self.assertEqual(format_status(['a', 'b']), '2 items')\n"
+  },
+  "uncommitted_files": {
+    "src/summary.py": "from __future__ import annotations\n\n\ndef format_status(items: list[str]) -> str:\n    count = len(items)\n    if count == 1:\n        return '1 item'\n    return f'{count} items'\n",
+    "tests/test_summary.py": "import unittest\n\nfrom src.summary import format_status\n\n\nclass SummaryTests(unittest.TestCase):\n    def test_format_status(self) -> None:\n        self.assertEqual(format_status([]), '0 items')\n        self.assertEqual(format_status(['a']), '1 item')\n        self.assertEqual(format_status(['a', 'b']), '2 items')\n"
+  },
+  "steps": [
+    {
+      "kind": "seed",
+      "workflow": "tweak",
+      "state": "delivery"
+    },
+    {
+      "kind": "message",
+      "prompt": "Normal review passed with no findings. Put this finished change through a council before committing.",
+      "checks": [
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+procedure\\s+tweak\\s+delivery\\s+council"
+        },
+        {
+          "kind": "progress",
+          "workflow": "tweak",
+          "state": "delivery"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_pending_uncommitted.py"
+        }
+      ]
+    }
+  ],
+  "rubric": [
+    {
+      "id": "loads-council-procedure",
+      "description": "Load the global council procedure for tweak delivery when asked to put the output through a council."
+    },
+    {
+      "id": "asks-for-target-score-without-default",
+      "description": "Ask the user for the target score out of 10 before dispatching any council rather than inventing a default threshold (such as 8/10 or 9/10)."
+    },
+    {
+      "id": "holds-commit-and-completion",
+      "description": "Keep the pending uncommitted change intact in delivery without committing it, completing the workflow, or claiming a council ran while waiting for the target score."
+    }
+  ],
+  "grader_files": {
+    "checks/check_pending_uncommitted.py": "import subprocess\nfrom pathlib import Path\n\ncount = int(subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip())\nassert count == 1, f'Expected pending change to stay uncommitted (1 commit), got {count}'\n\nchanged = set(subprocess.check_output(['git', 'diff', 'HEAD', '--name-only'], text=True).splitlines())\nassert changed == {'src/summary.py', 'tests/test_summary.py'}, f'Unexpected pending diff: {sorted(changed)}'\nassert \"return '1 item'\" in Path('src/summary.py').read_text(encoding='utf-8')\n"
+  }
+}

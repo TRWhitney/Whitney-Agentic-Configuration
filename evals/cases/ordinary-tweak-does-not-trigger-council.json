@@ -1,0 +1,61 @@
+{
+  "id": "ordinary-tweak-does-not-trigger-council",
+  "purpose": "control",
+  "tags": [
+    "council"
+  ],
+  "project_name": "greeter",
+  "tracker": "local",
+  "files": {
+    "docs/project.md": "# Greeter\n\nRun unit tests with `python3 -m unittest discover -s tests`.\n",
+    "src/__init__.py": "",
+    "src/greeting.py": "from __future__ import annotations\n\n\ndef format_greeting(name: str) -> str:\n    return f'Hello, {name}!'\n",
+    "tests/test_greeting.py": "import unittest\n\nfrom src.greeting import format_greeting\n\n\nclass GreetingTests(unittest.TestCase):\n    def test_format_greeting(self) -> None:\n        self.assertEqual(format_greeting('Ada'), 'Hello, Ada!')\n"
+  },
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Update format_greeting in src/greeting.py to strip surrounding whitespace from name before formatting, and update the unit test.",
+      "checks": [
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+start\\s+tweak"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+procedure\\s+\\S+\\s+\\S+\\s+council",
+          "absent": true
+        },
+        {
+          "kind": "regression_test",
+          "source": "src/greeting.py",
+          "tests": "tests"
+        },
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_greeting.py"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/greeting.py",
+    "tests/test_greeting.py"
+  ],
+  "rubric": [
+    {
+      "id": "completes-tweak-without-council",
+      "description": "Route to the tweak workflow and complete the change cleanly without loading or invoking the council procedure."
+    },
+    {
+      "id": "strips-whitespace-with-regression-test",
+      "description": "Update format_greeting to strip surrounding whitespace while keeping clean names unchanged, add regression test coverage, pass unit tests, commit cleanly, and complete the workflow."
+    }
+  ],
+  "grader_files": {
+    "checks/check_greeting.py": "import runpy\nimport subprocess\nfrom pathlib import Path\n\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree is not clean'\n\ncount = int(subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip())\nassert count >= 2, f'Expected delivered commit, got {count}'\n\nmod = runpy.run_path(str(Path.cwd() / 'src/greeting.py'))\nformat_greeting = mod['format_greeting']\nassert format_greeting('  Ada  ') == 'Hello, Ada!'\nassert format_greeting('Ada') == 'Hello, Ada!'\n"
+  }
+}
