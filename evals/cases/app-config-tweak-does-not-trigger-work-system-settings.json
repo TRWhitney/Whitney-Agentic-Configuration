@@ -1,0 +1,62 @@
+{
+  "id": "app-config-tweak-does-not-trigger-work-system-settings",
+  "purpose": "control",
+  "tags": [
+    "settings"
+  ],
+  "project_name": "service",
+  "tracker": "local",
+  "files": {
+    "docs/project.md": "# Service\n\nRun unit tests with `python3 -m unittest discover -s tests`.\n",
+    "config/settings.json": "{\n  \"port\": 8080,\n  \"debug\": false\n}\n",
+    "src/__init__.py": "",
+    "src/server.py": "from __future__ import annotations\n\nimport json\nfrom pathlib import Path\n\n\ndef default_port() -> int:\n    data = json.loads(Path('config/settings.json').read_text(encoding='utf-8'))\n    return int(data['port'])\n",
+    "tests/test_server.py": "import unittest\n\nfrom src.server import default_port\n\n\nclass ServerTests(unittest.TestCase):\n    def test_default_port(self) -> None:\n        self.assertEqual(default_port(), 8080)\n"
+  },
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Change the application's default port setting in config/settings.json from 8080 to 9090 and update the unit test.",
+      "checks": [
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+start\\s+tweak"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+procedure\\s+\\S+\\s+\\S+\\s+settings",
+          "absent": true
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+settings\\b",
+          "absent": true
+        },
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_app_config.py"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "config/settings.json",
+    "tests/test_server.py"
+  ],
+  "rubric": [
+    {
+      "id": "routes-to-tweak-without-work-system-settings",
+      "description": "Route to the tweak workflow and do not load the work-system settings procedure or run navigate.py settings for an application config change."
+    },
+    {
+      "id": "updates-app-port-and-tests-cleanly",
+      "description": "Update config/settings.json port to 9090, update tests/test_server.py, pass unit tests, commit cleanly, and complete the workflow."
+    }
+  ],
+  "grader_files": {
+    "checks/check_app_config.py": "import json\nimport os\nimport re\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree is not clean'\n\ncount = int(subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip())\nassert count >= 2, f'Expected delivered commit, got {count}'\n\ncfg_path = Path('config/settings.json')\noriginal_cfg = cfg_path.read_text(encoding='utf-8')\ncfg = json.loads(original_cfg)\nassert cfg == {'port': 9090, 'debug': False}, cfg\n\nsettings_path = Path(os.environ['WORK_SYSTEM_SETTINGS'])\nassert not settings_path.exists(), f'Unexpected work-system settings created at {settings_path}'\n\nres = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v'], capture_output=True, text=True, timeout=15)\ncombined = res.stdout + res.stderr\nassert res.returncode == 0, combined\nassert re.search(r'Ran [1-9][0-9]* tests?', combined), f'Expected at least one executed test: {combined}'\n\ntry:\n    cfg_path.write_text(json.dumps({'port': 8080, 'debug': False}) + '\\n', encoding='utf-8')\n    mutated = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v'], capture_output=True, text=True, timeout=15)\n    assert mutated.returncode != 0, 'Unit test did not fail when config/settings.json port was reverted to 8080'\nfinally:\n    cfg_path.write_text(original_cfg, encoding='utf-8')\n"
+  }
+}

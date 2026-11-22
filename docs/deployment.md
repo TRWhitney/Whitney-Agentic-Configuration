@@ -67,6 +67,21 @@ preserve that argument. To pick up an existing effort in a new thread or another
 `navigate.py adopt <workflow> <state> --record <path-or-url>`. Automatic compaction hook setup
 currently targets Codex and Claude Code only.
 
+## Work-system settings
+
+Runtime work-system preferences (such as `merge_policy`, named agent/model profiles, workflow
+primary routing, subagent routing, and repo-keyed overrides) live outside this repository at
+`${XDG_CONFIG_HOME:-~/.config}/work-system/settings.json` (overridable with `WORK_SYSTEM_SETTINGS`).
+
+When `config/work-system-settings.json` is present, `scripts/deploy.py` validates it and seeds the
+destination file only if it does not exist yet (honoring `WORK_SYSTEM_SETTINGS` and
+`XDG_CONFIG_HOME`). Once created, later deployments leave your live settings untouched so
+conversational updates persist across deploys.
+
+Inspect or update settings at runtime with `navigate.py settings show` and its `set-*`/`unset`
+subcommands (add `--repo` to store a repo-keyed override inside `settings.json` without modifying
+the repository checkout).
+
 ## Repository project records
 
 Work-system uses `docs/project.md` for shared project agreements. To inspect the reference,

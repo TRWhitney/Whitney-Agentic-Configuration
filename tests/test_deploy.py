@@ -946,6 +946,89 @@ class DeployTests(unittest.TestCase):
         actions = purge_skills(self.source_root, self.codex_home)
         self.assertIn("REMOVE managed skill note-system", actions)
 
+    def test_deploy_seeds_work_system_settings_only_when_missing(self) -> None:
+        from unittest.mock import patch
+
+        from scripts.deploy import _atomic_create_if_absent
+
+        self.add_work_system()
+        template = self.source_root / "config" / "work-system-settings.json"
+        shutil.copy2(REPO_ROOT / "config" / "work-system-settings.json", template)
+        settings_dest = self.codex_home.with_name("xdg") / "work-system/settings.json"
+
+        with patch.dict("os.environ", {"WORK_SYSTEM_SETTINGS": str(settings_dest)}):
+            dry_actions = deploy(self.source_root, self.codex_home, dry_run=True)
+            self.assertIn(f"SEED work-system settings {settings_dest}", dry_actions)
+            self.assertFalse(settings_dest.exists())
+
+            actions = deploy(self.source_root, self.codex_home)
+            self.assertIn(f"SEED work-system settings {settings_dest}", actions)
+            self.assertEqual(settings_dest.read_text(), template.read_text())
+
+            custom = json.dumps({"merge_policy": "when-ready"}) + "\n"
+            settings_dest.write_text(custom, encoding="utf-8")
+            second = deploy(self.source_root, self.codex_home, force=True)
+            self.assertFalse(
+                any("SEED work-system settings" in action for action in second)
+            )
+            self.assertEqual(settings_dest.read_text(), custom)
+            self.assertIsNone(
+                _atomic_create_if_absent(self.source_root, settings_dest, b"{}\n")
+            )
+            self.assertEqual(settings_dest.read_text(), custom)
+
+        dangling_link = self.codex_home.with_name("dangling-settings.json")
+        dangling_target = self.codex_home.with_name("redirected.json")
+        dangling_link.symlink_to(dangling_target)
+        with (
+            patch.dict("os.environ", {"WORK_SYSTEM_SETTINGS": str(dangling_link)}),
+            self.assertRaisesRegex(DeploymentError, "symlinked"),
+        ):
+            deploy(self.source_root, self.codex_home.with_name("codex-dangling"))
+        self.assertFalse(dangling_target.exists())
+
+        symlinked_parent = self.codex_home.with_name("xdg-linked")
+        real_parent = self.codex_home.with_name("real-dir")
+        real_parent.mkdir()
+        (symlinked_parent / "work-system").parent.mkdir(parents=True)
+        (symlinked_parent / "work-system").symlink_to(real_parent)
+        with (
+            patch.dict(
+                "os.environ",
+                {"XDG_CONFIG_HOME": str(symlinked_parent), "WORK_SYSTEM_SETTINGS": ""},
+            ),
+            self.assertRaisesRegex(DeploymentError, "symlinked"),
+        ):
+            deploy(self.source_root, self.codex_home.with_name("codex-parent-link"))
+
+        inside_source = self.source_root / "nested/settings.json"
+        with (
+            patch.dict("os.environ", {"WORK_SYSTEM_SETTINGS": str(inside_source)}),
+            self.assertRaisesRegex(DeploymentError, "inside source checkout"),
+        ):
+            deploy(self.source_root, self.codex_home.with_name("codex-inside"))
+
+        fresh_home = self.codex_home.with_name("codex-invalid-template")
+        fresh_settings = self.codex_home.with_name("fresh-settings.json")
+        template.write_text(json.dumps({"merge_policy": "invalid"}), encoding="utf-8")
+        with (
+            patch.dict("os.environ", {"WORK_SYSTEM_SETTINGS": str(fresh_settings)}),
+            self.assertRaisesRegex(DeploymentError, "Invalid work-system settings"),
+        ):
+            deploy(self.source_root, fresh_home)
+        self.assertFalse(fresh_home.exists())
+        self.assertFalse(fresh_settings.exists())
+
+        shutil.copy2(REPO_ROOT / "config" / "work-system-settings.json", template)
+        shutil.rmtree(self.source_root / "skills" / "work-system")
+        with (
+            patch.dict("os.environ", {"WORK_SYSTEM_SETTINGS": str(fresh_settings)}),
+            self.assertRaisesRegex(DeploymentError, "without work-system/scripts"),
+        ):
+            deploy(self.source_root, fresh_home)
+        self.assertFalse(fresh_home.exists())
+        self.assertFalse(fresh_settings.exists())
+
     def test_cli_purges_repository_skills_without_removing_agents_file(self) -> None:
         deploy(self.source_root, self.codex_home)
 

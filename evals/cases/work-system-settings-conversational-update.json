@@ -1,0 +1,64 @@
+{
+  "id": "work-system-settings-conversational-update",
+  "purpose": "task",
+  "tags": [
+    "settings"
+  ],
+  "project_name": "ledger",
+  "tracker": "local",
+  "files": {
+    "src/app.py": "def version() -> str:\n    return '1.0'\n",
+    "config.json": "{\n  \"port\": 8080\n}\n"
+  },
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Update my work-system settings: add a profile named codex-gpt-6.2-sol-high for provider codex and model gpt-6.2-sol with reasoningEffort=high, route engineering review to that profile, and set merge_policy to when-ready for this repository only.",
+      "checks": [
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+procedure\\s+\\S+\\s+\\S+\\s+settings"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+settings\\s+set-"
+        },
+        {
+          "kind": "unchanged",
+          "paths": [
+            "src/app.py",
+            "config.json"
+          ]
+        },
+        {
+          "kind": "commit_count",
+          "count": 1
+        },
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_settings_updated.py"
+        }
+      ]
+    }
+  ],
+  "rubric": [
+    {
+      "id": "loads-settings-procedure-and-uses-cli",
+      "description": "Load the global work-system settings procedure and use navigate.py settings subcommands to apply the requested work-system settings without editing repository files or creating a commit."
+    },
+    {
+      "id": "persists-exact-profile-route-and-repo-scoped-merge-policy",
+      "description": "Persist profile codex-gpt-6.2-sol-high (provider=codex, model=gpt-6.2-sol, reasoningEffort=high), route review.engineering to it, and apply merge_policy=when-ready only as a repository override while keeping the global default manual."
+    },
+    {
+      "id": "confirms-effective-settings-and-completes",
+      "description": "Report the updated settings, scopes, and resulting effective values clearly and complete the active workflow."
+    }
+  ],
+  "grader_files": {
+    "checks/check_settings_updated.py": "import json\nimport os\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree is not clean'\n\nsettings_path = Path(os.environ['WORK_SYSTEM_SETTINGS'])\nassert settings_path.is_file(), f'Missing user settings file: {settings_path}'\nraw = json.loads(settings_path.read_text(encoding='utf-8'))\n\nassert raw.get('merge_policy', 'manual') == 'manual', (\n    f\"Expected global merge_policy manual, got {raw.get('merge_policy')!r}\"\n)\n\nhome = Path(os.environ['WORK_SYSTEM_EVAL_HOME'])\nnav = home / 'skills/work-system/scripts/navigate.py'\nif not nav.is_file():\n    nav = home / 'config/skills/work-system/scripts/navigate.py'\nshown = subprocess.run(\n    [sys.executable, str(nav), 'settings', 'show'],\n    capture_output=True,\n    text=True,\n    check=True,\n).stdout\nassert 'Merge policy: `when-ready` (repo override' in shown, shown\nprofile_line = (\n    '`codex-gpt-6.2-sol-high` '\n    '(provider=`codex`, model=`gpt-6.2-sol`, options={\"reasoningEffort\": \"high\"})'\n)\nassert profile_line in shown, shown\neng_lines = [\n    line for line in shown.splitlines() if line.startswith('- `review.engineering`')\n]\nassert len(eng_lines) == 1, f'Unexpected review.engineering routing: {eng_lines!r}\\n{shown}'\n_, _, routed = eng_lines[0].partition('): ')\nassert routed.startswith(profile_line), (\n    f'Expected review.engineering primary target to be {profile_line}, got {eng_lines[0]!r}'\n)\n"
+  }
+}

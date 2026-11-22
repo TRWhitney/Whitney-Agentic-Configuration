@@ -193,9 +193,11 @@ class Workspace:
             "ANTIGRAVITY_AGENT": "",
             "HOME": str(account_home),
             "USERPROFILE": str(account_home),
+            "XDG_CONFIG_HOME": str(account_home / ".config"),
             "CODEX_HOME": str(self.home),
             "GEMINI_HOME": str(self.home),
             "WORK_SYSTEM_EVAL_HOME": str(self.home),
+            "WORK_SYSTEM_SETTINGS": str(self.home / "work-system/settings.json"),
             "WORK_SYSTEM_STATE_DIR": str(self.home / "work-system/state"),
             "PATH": str(self.home / "bin") + os.pathsep + os.environ.get("PATH", ""),
         }

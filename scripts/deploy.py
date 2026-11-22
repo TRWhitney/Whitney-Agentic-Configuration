@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
@@ -25,6 +25,7 @@ from scripts.sync_navigators import NavigatorSyncError, sync_navigators
 STATE_FILENAME = ".whitney-workflow-deployment.json"
 STATE_VERSION = 1
 EXTERNAL_SKILLS_FILENAME = "external-skills.json"
+SETTINGS_TEMPLATE_FILENAME = "work-system-settings.json"
 SKILL_NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FRONTMATTER_NAME_PATTERN = re.compile(
     r"^name:\s*[\"']?([^\"'\s]+)[\"']?\s*$", re.MULTILINE
@@ -57,7 +58,7 @@ APPLICATIONS = {
 
 
 class DeploymentError(RuntimeError):
-    """Raised when deployment cannot proceed without risking unmanaged data."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -811,6 +812,170 @@ def _configure_compaction_hook(
     return (f"CONFIGURE {application.title()} compaction hook",)
 
 
+def _default_work_system_settings_path() -> Path:
+    explicit = os.environ.get("WORK_SYSTEM_SETTINGS")
+    if explicit:
+        return Path(explicit).expanduser()
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg).expanduser() if xdg else Path.home() / ".config"
+    return base / "work-system" / "settings.json"
+
+
+def _resolve_settings_destination(source_root: Path, raw_target: Path) -> Path:
+    absolute = raw_target if raw_target.is_absolute() else (Path.cwd() / raw_target)
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            _fail(f"Refusing symlinked work-system settings path: {current}")
+    resolved = absolute.resolve()
+    resolved_source = source_root.resolve()
+    if resolved == resolved_source or resolved_source in resolved.parents:
+        _fail(f"Refusing work-system settings path inside source checkout: {resolved}")
+    return resolved
+
+
+def _read_and_validate_settings_template(
+    template: Path, work_system_skill: Path | None
+) -> bytes:
+    if template.is_symlink() or not template.is_file():
+        _fail(f"Invalid work-system settings template: {template}")
+    if (
+        work_system_skill is None
+        or not (work_system_skill / "scripts/settings.py").is_file()
+    ):
+        _fail(
+            "Cannot validate work-system settings template without "
+            "work-system/scripts/settings.py"
+        )
+    try:
+        raw_bytes = template.read_bytes()
+    except OSError as error:
+        _fail(f"Cannot read work-system settings template {template}: {error}")
+    script = (
+        "import json, sys\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import settings\n"
+        "raw = json.loads(sys.stdin.buffer.read().decode('utf-8'))\n"
+        "if not isinstance(raw, dict):\n"
+        "    raise SystemExit('Work-system settings template must be a JSON object')\n"
+        "settings.validate_user_document(raw, sys.argv[2])\n"
+    )
+    try:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-B",
+                "-c",
+                script,
+                str(work_system_skill / "scripts"),
+                str(template),
+            ],
+            input=raw_bytes,
+            capture_output=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        _fail(f"Cannot validate work-system settings template: {error}")
+    if result.returncode:
+        detail = (
+            result.stderr.decode("utf-8", errors="replace").strip()
+            or result.stdout.decode("utf-8", errors="replace").strip()
+            or "validation failed"
+        )
+        _fail(f"Invalid work-system settings template {template}: {detail}")
+    return raw_bytes
+
+
+@contextmanager
+def _locked_settings_destination(destination: Path) -> Iterator[None]:
+    import fcntl
+
+    lock_path = destination.parent / f".{destination.name}.lock"
+    with lock_path.open("a+b") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def _verify_settings_dir_fd(source_root: Path, raw_target: Path, dir_fd: int) -> Path:
+    verified = _resolve_settings_destination(source_root, raw_target)
+    fd_stat = os.fstat(dir_fd)
+    path_stat = os.stat(verified.parent)
+    if (fd_stat.st_dev, fd_stat.st_ino) != (path_stat.st_dev, path_stat.st_ino):
+        _fail(f"Work-system settings directory changed during seed: {verified}")
+    return verified
+
+
+def _atomic_create_if_absent(
+    source_root: Path, raw_target: Path, content: bytes
+) -> Path | None:
+    destination = _resolve_settings_destination(source_root, raw_target)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination = _resolve_settings_destination(source_root, raw_target)
+    with _locked_settings_destination(destination):
+        destination = _resolve_settings_destination(source_root, raw_target)
+        dir_flags = (
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        )
+        dir_fd = os.open(destination.parent, dir_flags)
+        try:
+            verified = _verify_settings_dir_fd(source_root, raw_target, dir_fd)
+            if verified.exists():
+                if not verified.is_file():
+                    _fail(f"Invalid work-system settings destination: {verified}")
+                return None
+            temp_name = f".{verified.name}.{os.getpid()}.{os.urandom(6).hex()}.tmp"
+            temp_flags = (
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            )
+            temp_fd = os.open(temp_name, temp_flags, 0o600, dir_fd=dir_fd)
+            try:
+                with os.fdopen(temp_fd, "wb") as target:
+                    target.write(content)
+                    target.flush()
+                    os.fsync(target.fileno())
+                verified = _verify_settings_dir_fd(source_root, raw_target, dir_fd)
+                try:
+                    os.link(
+                        temp_name,
+                        verified.name,
+                        src_dir_fd=dir_fd,
+                        dst_dir_fd=dir_fd,
+                    )
+                except FileExistsError:
+                    return None
+                return verified
+            finally:
+                with suppress(FileNotFoundError):
+                    os.unlink(temp_name, dir_fd=dir_fd)
+        finally:
+            os.close(dir_fd)
+
+
+def _plan_work_system_settings_seed(
+    source_root: Path,
+    work_system_skill: Path | None,
+) -> tuple[Path, Path, bytes] | None:
+    template = source_root / "config" / SETTINGS_TEMPLATE_FILENAME
+    if not template.exists() and not template.is_symlink():
+        return None
+    if not {os.open, os.link, os.unlink}.issubset(os.supports_dir_fd):
+        _fail("Work-system settings seeding requires directory-descriptor support.")
+    content = _read_and_validate_settings_template(template, work_system_skill)
+    raw_target = _default_work_system_settings_path()
+    target = _resolve_settings_destination(source_root, raw_target)
+    if target.exists():
+        if not target.is_file():
+            _fail(f"Invalid work-system settings destination: {target}")
+        return None
+    return raw_target, target, content
+
+
 def deploy(
     source_root: Path,
     config_home: Path,
@@ -871,23 +1036,34 @@ def deploy_targets(
             actions.extend(prefix + action for action in (*changes, *hook_actions))
             if hook_actions:
                 hooks.append((app, home))
-        if not dry_run:
-            for app, home in resolved:
-                _deploy_validated(
-                    source_root,
-                    home,
-                    instructions,
-                    source_skills,
-                    application=app,
-                    force=force,
-                )
-            for app, home in hooks:
-                _configure_compaction_hook(
-                    source_skills.get("work-system"),
-                    home,
-                    application=app,
-                    dry_run=False,
-                )
+        planned_seed = _plan_work_system_settings_seed(
+            source_root, source_skills.get("work-system")
+        )
+        if dry_run:
+            if planned_seed is not None:
+                actions.append(f"SEED work-system settings {planned_seed[1]}")
+            return tuple(actions)
+        for app, home in resolved:
+            _deploy_validated(
+                source_root,
+                home,
+                instructions,
+                source_skills,
+                application=app,
+                force=force,
+            )
+        for app, home in hooks:
+            _configure_compaction_hook(
+                source_skills.get("work-system"),
+                home,
+                application=app,
+                dry_run=False,
+            )
+        if planned_seed is not None:
+            raw_target, _, seed_bytes = planned_seed
+            created = _atomic_create_if_absent(source_root, raw_target, seed_bytes)
+            if created is not None:
+                actions.append(f"SEED work-system settings {created}")
         return tuple(actions)
 
 
