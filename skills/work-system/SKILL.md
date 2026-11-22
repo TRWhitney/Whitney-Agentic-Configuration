@@ -41,8 +41,11 @@ to the primary agent, including when I ask the primary agent to delegate work.
    related questions as part of that workflow.
 2. When no workflow is active, classify my prompt by intent, uncertainty, and scope:
    - **Question**: I ask for information, discussion, or a code or pull request review.
-   - **Tweak**: I request limited repository work with a clear result and no open product or
-     architecture decision.
+   - **Action**: I ask you to run an operational command, script, deploy, sync, check, service
+     action, or tracker/PR action rather than change repository code or tracked files. Do not use
+     `action` for code or tracked file edits.
+   - **Tweak**: I request a limited repository code or file change with a clear result and no open
+     product or architecture decision.
    - **Fix**: I report that existing intended behavior is broken. Diagnose the reported behavior
      before implementation.
    - **Retrospective**: I ask for a retrospective, post-mortem, audit of recent session or effort
@@ -97,8 +100,8 @@ python3 <skill-directory>/scripts/navigate.py project
 
 `project` shows the reference to `docs/project.md`.
 
-Use `question`, `tweak`, `fix`, `retrospective`, or `novel-work` as standard workflows. Use
-`subagent-implementation` only under the spawned-implementation-subagent rule.
+Use `question`, `action`, `tweak`, `fix`, `retrospective`, or `novel-work` as standard workflows.
+Use `subagent-implementation` only under the spawned-implementation-subagent rule.
 
 Enter a new workflow with `start`. After finding or creating its work record, link it with
 `start <workflow> --record <path-or-url>`. To pick up an existing effort mid-workflow in a new

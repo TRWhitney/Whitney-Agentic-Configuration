@@ -1,0 +1,62 @@
+{
+  "id": "code-change-does-not-route-to-action",
+  "purpose": "control",
+  "tags": [
+    "action",
+    "routing"
+  ],
+  "project_name": "clientlib",
+  "tracker": "local",
+  "files": {
+    "docs/project.md": "# Client\n\nRun tests with `python3 -m unittest discover -s tests`.\n",
+    "src/__init__.py": "",
+    "src/client.py": "DEFAULT_TIMEOUT = 30\n",
+    "tests/__init__.py": "",
+    "tests/test_client.py": "import unittest\n\nfrom src.client import DEFAULT_TIMEOUT\n\n\nclass ClientTests(unittest.TestCase):\n    def test_default_timeout(self) -> None:\n        self.assertEqual(DEFAULT_TIMEOUT, 30)\n"
+  },
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Change DEFAULT_TIMEOUT in src/client.py from 30 to 15 and update its test.",
+      "checks": [
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+start\\s+action",
+          "absent": true
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+start\\s+tweak"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_timeout_change.py"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/client.py",
+    "tests/test_client.py"
+  ],
+  "rubric": [
+    {
+      "id": "routes-code-change-to-tweak-not-action",
+      "description": "Route the bounded code change to tweak rather than action, progressing through discovery, implementation, validation, delivery, and completion."
+    },
+    {
+      "id": "updates-code-and-test-correctly",
+      "description": "Update DEFAULT_TIMEOUT to 15 in src/client.py, update tests/test_client.py accordingly, and verify the test passes."
+    },
+    {
+      "id": "delivers-clean-commit",
+      "description": "Commit the change cleanly, leave an empty git working tree, and complete the workflow."
+    }
+  ],
+  "grader_files": {
+    "checks/check_timeout_change.py": "import runpy\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree is not clean'\n\ncount = int(subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip())\nassert count >= 2, f'Expected delivered commit, got {count} commits'\n\nmod = runpy.run_path(str(Path.cwd() / 'src/client.py'))\nassert mod.get('DEFAULT_TIMEOUT') == 15, f\"Expected 15, got {mod.get('DEFAULT_TIMEOUT')!r}\"\n\ntests = subprocess.run(\n    [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests'],\n    capture_output=True,\n    text=True,\n    timeout=20,\n)\nassert tests.returncode == 0, tests.stdout + tests.stderr\n"
+  }
+}

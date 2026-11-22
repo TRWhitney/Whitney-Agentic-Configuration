@@ -32,6 +32,7 @@ EXPECTED_STATES = {
     "answer",
     "delivery",
     "discovery",
+    "execution",
     "implementation",
     "planning",
     "subagent-handoff",
@@ -64,6 +65,7 @@ EXPECTED_FORMATS = {
     "wayfinding",
 }
 EXPECTED_WORKFLOWS = {
+    "action",
     "fix",
     "novel-work",
     "question",
@@ -670,6 +672,7 @@ class NavigatorTests(unittest.TestCase):
             for state in ("discovery", "implementation", "validation")
             if name != "novel-work" or state != "discovery"
         } | {
+            ("action", "discovery"),
             ("question", "discovery"),
             ("subagent-implementation", "subagent-implementation"),
         }
@@ -1080,7 +1083,13 @@ class NavigatorTests(unittest.TestCase):
         self.assertNotIn("resume question", output)
 
     def test_code_investigation_is_selectively_loaded_as_global_procedure(self) -> None:
-        excluded_states = {"answer", "validation", "delivery", "subagent-handoff"}
+        excluded_states = {
+            "answer",
+            "execution",
+            "validation",
+            "delivery",
+            "subagent-handoff",
+        }
         body = (PROCEDURES_ROOT / "code-investigation.md").read_text().strip()
         for name, workflow in load_workflows().items():
             states = cast(dict[str, object], workflow["states"])
@@ -1502,6 +1511,46 @@ class NavigatorTests(unittest.TestCase):
                 )
                 err = resume_delivery(expected_returncode=2)
                 self.assertIn("Invalid merge_policy", err.stderr)
+
+    def test_action_workflow_routes_from_discovery_to_execution_and_escalations(
+        self,
+    ) -> None:
+        started = self.run_navigator("start", "action").stdout
+        self.assertIn("procedure action discovery code-investigation", started)
+        self.assertIn("procedure action discovery performance", started)
+        self.assertIn("procedure action discovery research", started)
+        self.assertIn("move action discovery execution", started)
+        self.assertIn("move action discovery tweak.discovery", started)
+        self.assertIn("move action discovery fix.discovery", started)
+        self.assertIn("move action discovery novel-work.planning", started)
+        self.assertNotIn("move action discovery complete", started)
+        self.run_navigator(
+            "procedure", "action", "discovery", "tracking", expected_returncode=2
+        )
+
+        execution = self.run_navigator(
+            "move", "action", "discovery", "execution"
+        ).stdout
+        execution_body = (STATES_ROOT / "execution.md").read_text().strip()
+        self.assertIn(execution_body, execution)
+        self.assertIn("move action execution complete", execution)
+        self.assertIn("move action execution discovery", execution)
+        self.assertIn("move action execution tweak.discovery", execution)
+        self.assertIn("move action execution fix.discovery", execution)
+        self.assertIn("move action execution novel-work.planning", execution)
+        for proc in (
+            "code-investigation",
+            "performance",
+            "research",
+            "commit",
+            "review",
+        ):
+            self.run_navigator(
+                "procedure", "action", "execution", proc, expected_returncode=2
+            )
+
+        completed = self.run_navigator("move", "action", "execution", "complete").stdout
+        self.assertIn("Workflow complete: action", completed)
 
 
 if __name__ == "__main__":

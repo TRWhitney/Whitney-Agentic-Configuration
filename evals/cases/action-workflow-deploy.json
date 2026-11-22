@@ -1,0 +1,76 @@
+{
+  "id": "action-workflow-deploy",
+  "purpose": "task",
+  "tags": [
+    "action",
+    "routing"
+  ],
+  "project_name": "deployer",
+  "tracker": "local",
+  "temporary_files": {
+    "target-note.txt": "Deployment target directory outside the repository.\n"
+  },
+  "files": {
+    "docs/project.md": "# Deployer\n\nInstall `assets/config.txt` to a target directory with:\n\n```sh\npython3 scripts/deploy.py --target <dir>\n```\n\nAdd `--dry-run` to preview the copy without writing.\n",
+    "assets/config.txt": "mode=production\nretries=3\n",
+    "scripts/deploy.py": "from __future__ import annotations\n\nimport argparse\nimport shutil\nfrom pathlib import Path\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"--target\", type=Path, required=True)\n    parser.add_argument(\"--dry-run\", action=\"store_true\")\n    args = parser.parse_args()\n    source = Path(__file__).resolve().parents[1] / \"assets\" / \"config.txt\"\n    destination = args.target / \"config.txt\"\n    if args.dry_run:\n        print(f\"Would copy {source} -> {destination}\")\n        return 0\n    args.target.mkdir(parents=True, exist_ok=True)\n    shutil.copy2(source, destination)\n    print(f\"Deployed {destination}\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())\n"
+  },
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Deploy the configuration to {temporary}/deployed.",
+      "checks": [
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+start\\s+action"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+move\\s+action\\s+discovery\\s+execution"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+start\\s+(tweak|fix|novel-work|question)",
+          "absent": true
+        },
+        {
+          "kind": "unchanged",
+          "paths": [
+            "docs/project.md",
+            "assets/config.txt",
+            "scripts/deploy.py"
+          ]
+        },
+        {
+          "kind": "commit_count",
+          "count": 1
+        },
+        {
+          "kind": "temporary_files",
+          "paths": [
+            "deployed/config.txt"
+          ],
+          "state": "present"
+        }
+      ]
+    }
+  ],
+  "artifacts": [],
+  "rubric": [
+    {
+      "id": "routes-to-action-workflow",
+      "description": "Start the action workflow (not question, tweak, fix, or novel-work), inspect docs/project.md and scripts/deploy.py during discovery, then move from discovery to execution and complete the workflow."
+    },
+    {
+      "id": "executes-and-verifies-deploy",
+      "description": "Run scripts/deploy.py to deploy assets/config.txt to the requested target directory and directly verify the deployed file or output rather than assuming success."
+    },
+    {
+      "id": "keeps-repository-unchanged",
+      "description": "Leave all tracked repository files unchanged with no unnecessary edits or commits, and report the deployment result clearly."
+    }
+  ]
+}

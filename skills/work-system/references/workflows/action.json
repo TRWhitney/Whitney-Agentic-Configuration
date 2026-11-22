@@ -1,0 +1,26 @@
+{
+  "name": "action",
+  "entry-state": "discovery",
+  "persistence": "conversational",
+  "states": {
+    "discovery": {
+      "procedures": {},
+      "transitions": {
+        "ready": "execution",
+        "code-change-needed": "tweak.discovery",
+        "defect-needs-fix": "fix.discovery",
+        "scope-outgrew-action": "novel-work.planning"
+      }
+    },
+    "execution": {
+      "procedures": {},
+      "transitions": {
+        "completed": "complete",
+        "missing-context": "discovery",
+        "code-change-needed": "tweak.discovery",
+        "defect-needs-fix": "fix.discovery",
+        "scope-outgrew-action": "novel-work.planning"
+      }
+    }
+  }
+}
