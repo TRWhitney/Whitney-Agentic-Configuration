@@ -42,6 +42,7 @@ EXPECTED_STATES = {
 EXPECTED_PROCEDURES = {
     "code-investigation",
     "commit",
+    "council",
     "tracking",
     "delegate",
     "diagnose",
@@ -391,12 +392,13 @@ class WorkflowManifestTests(unittest.TestCase):
         workflows = load_workflows()
         self.assertEqual(
             set(resolved_procedures_for(workflows, "question", "discovery")),
-            {"code-investigation", "research", "performance", "settings"},
+            {"code-investigation", "council", "research", "performance", "settings"},
         )
         self.assertEqual(
             set(resolved_procedures_for(workflows, "tweak", "discovery")),
             {
                 "code-investigation",
+                "council",
                 "research",
                 "settings",
                 "tracking",
@@ -408,6 +410,7 @@ class WorkflowManifestTests(unittest.TestCase):
             set(resolved_procedures_for(workflows, "fix", "discovery")),
             {
                 "code-investigation",
+                "council",
                 "diagnose",
                 "research",
                 "settings",
@@ -429,6 +432,7 @@ class WorkflowManifestTests(unittest.TestCase):
             set(planning_procedures),
             {
                 "code-investigation",
+                "council",
                 "architecture",
                 "settings",
                 "tracking",

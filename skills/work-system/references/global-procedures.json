@@ -10,6 +10,13 @@
       "subagent-handoff"
     ]
   },
+  "council": {
+    "status": "triggered",
+    "cue": "My request asks for council evaluation or iteration on the work or output (in the initial prompt or mid-conversation).",
+    "exclude-workflows": [
+      "subagent-implementation"
+    ]
+  },
   "performance": {
     "status": "triggered",
     "cue": "Use when investigating performance, evaluating an optimization, or checking a measured performance claim or requirement.",

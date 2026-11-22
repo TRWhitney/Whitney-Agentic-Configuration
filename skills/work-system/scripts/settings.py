@@ -57,7 +57,7 @@ class AgentProfile:
 @dataclass(frozen=True)
 class PanelConfig:
     members: tuple[AgentProfile, ...]
-    chair: AgentProfile
+    chair: AgentProfile | None = None
 
 
 @dataclass(frozen=True)
@@ -389,11 +389,6 @@ def _merge_panel_entry(
     if "chair" in entry:
         chair = entry["chair"]
         if chair is None:
-            if not allow_null:
-                raise core.NavigationError(
-                    f"Invalid agents.panels.{panel_name}.chair in {source}: "
-                    "cannot be null."
-                )
             merged.pop("chair", None)
         else:
             merged["chair"] = _validate_slug(
@@ -713,22 +708,22 @@ def _finalize_state(
     for name, panel_entry in raw_panels.items():
         source = panel_sources[name]
         members = panel_entry.get("members")
-        chair = panel_entry.get("chair")
-        if not isinstance(members, list) or not members:
+        if members is None:
             raise core.NavigationError(
                 f"Invalid agents.panels.{name}.members in {source}: "
                 "expected non-empty list of profile slugs."
             )
-        if not isinstance(chair, str) or not chair:
-            raise core.NavigationError(
-                f"Invalid agents.panels.{name}.chair in {source}."
-            )
+        chair = cast(str | None, panel_entry.get("chair"))
         panels[name] = PanelConfig(
             members=tuple(
                 lookup(slug, f"agents.panels.{name}.members", source)
                 for slug in cast(list[str], members)
             ),
-            chair=lookup(chair, f"agents.panels.{name}.chair", source),
+            chair=(
+                lookup(chair, f"agents.panels.{name}.chair", source)
+                if chair is not None
+                else None
+            ),
         )
 
     return EffectiveSettings(
@@ -1093,6 +1088,47 @@ def set_review_cross_family(enabled: bool, *, repo: bool, repo_key: str) -> Path
     return update_user_settings(mutate)
 
 
+def set_panel(
+    name: str,
+    members: list[str],
+    *,
+    chair: str | None = None,
+    clear_chair: bool = False,
+    repo: bool,
+    repo_key: str,
+) -> Path:
+    if len(members) < 2:
+        raise core.NavigationError(
+            f"Invalid panel {name!r}: expected at least 2 unique profile slugs."
+        )
+
+    def mutate(data: dict[str, object]) -> None:
+        scope = _target_scope(data, repo=repo, repo_key=repo_key)
+        if repo and "agents" in scope and scope["agents"] is None:
+            raise core.NavigationError(
+                f"Agents are disabled (null) in repository override {repo_key!r}; "
+                "clear that mask before setting a repository panel."
+            )
+        agents = _ensure_dict(scope, "agents")
+        if repo and "panels" in agents and agents["panels"] is None:
+            raise core.NavigationError(
+                f"Panels are disabled (null) in repository override {repo_key!r}; "
+                "clear that mask before setting a repository panel."
+            )
+        panels = _ensure_dict(agents, "panels")
+        entry = _ensure_dict(panels, name)
+        entry["members"] = members
+        if chair is not None:
+            entry["chair"] = chair
+        elif clear_chair:
+            if repo:
+                entry["chair"] = None
+            else:
+                entry.pop("chair", None)
+
+    return update_user_settings(mutate)
+
+
 def unset_setting(key: str, *, repo: bool, repo_key: str) -> Path:
     def mutate(data: dict[str, object]) -> None:
         if key == "repo":
@@ -1101,6 +1137,48 @@ def unset_setting(key: str, *, repo: bool, repo_key: str) -> Path:
             repos = data.get("repositories")
             if isinstance(repos, dict):
                 repos.pop(repo_key, None)
+            return
+
+        if key.startswith(("panel.", "panel-chair.")):
+            prefix, panel_name = key.split(".", 1)
+            _validate_slug(panel_name, "panel", "CLI argument")
+            if repo:
+                scope = _target_scope(data, repo=True, repo_key=repo_key)
+                if "agents" in scope and scope["agents"] is None:
+                    if prefix == "panel-chair":
+                        raise core.NavigationError(
+                            f"Agents are unset in repository override {repo_key!r}."
+                        )
+                    return
+                agents = _ensure_dict(scope, "agents")
+                if prefix == "panel-chair":
+                    if "panels" in agents and agents["panels"] is None:
+                        raise core.NavigationError(
+                            f"Panels are unset in repository override {repo_key!r}."
+                        )
+                    panels = _ensure_dict(agents, "panels")
+                    if panel_name in panels and panels[panel_name] is None:
+                        raise core.NavigationError(
+                            f"Panel {panel_name!r} is unset in repository override "
+                            f"{repo_key!r}."
+                        )
+                    _ensure_dict(panels, panel_name)["chair"] = None
+                else:
+                    if "panels" in agents and agents["panels"] is None:
+                        return
+                    _ensure_dict(agents, "panels")[panel_name] = None
+                return
+            agents_obj = data.get("agents")
+            panels_obj = (
+                agents_obj.get("panels") if isinstance(agents_obj, dict) else None
+            )
+            if isinstance(panels_obj, dict):
+                if prefix == "panel-chair":
+                    panel_obj = panels_obj.get(panel_name)
+                    if isinstance(panel_obj, dict):
+                        panel_obj.pop("chair", None)
+                else:
+                    panels_obj.pop(panel_name, None)
             return
 
         if repo:
@@ -1253,6 +1331,15 @@ def render_primary_routing(
     )
 
 
+_EXACT_MODEL_DISPATCH_NOTE = (
+    "never substitute an unapproved model or a coarse native size tier "
+    "(`pro`, `flash`, `flash_lite`) for a pinned profile. Use native `inherit` "
+    "only when the active thread already matches the exact pinned provider, "
+    "model, and options; otherwise dispatch through an exact-model tool "
+    "(such as `delegate_task`) after checking capabilities."
+)
+
+
 def render_subagent_routing(
     effective: EffectiveSettings, procedure_name: str
 ) -> str | None:
@@ -1313,6 +1400,47 @@ def render_subagent_routing(
                 f"- `{axis}` ({effective.subagent_sources[key]}): "
                 f"{_format_profile_chain(effective.subagent_routes[key])}"
             )
+    elif procedure_name == "council":
+        if not effective.panels:
+            return None
+        ordered_names = sorted(
+            effective.panels, key=lambda item: (item != "default", item)
+        )
+        for panel_name in ordered_names:
+            panel = effective.panels[panel_name]
+            members_text = ", ".join(_format_profile(m) for m in panel.members)
+            chair_text = (
+                f"; chair: {_format_profile(panel.chair)}"
+                if panel.chair is not None
+                else ""
+            )
+            ineligible = (
+                " [ineligible: fewer than 2 configured members; update with "
+                "`settings set-panel` or stop]"
+                if len(panel.members) < 2
+                else ""
+            )
+            lines.append(
+                f"- `{panel_name}` ({effective.panel_sources[panel_name]}): "
+                f"members: {members_text}{chair_text}{ineligible}"
+            )
+        return "\n".join(
+            (
+                "## Agent routing (council)",
+                *lines,
+                "- Selection policy: use the panel I named (stop and ask me if "
+                "that name is not configured); otherwise use `default` if "
+                "configured, or the sole configured panel when only one exists "
+                "(ask me if multiple panels exist without `default`).",
+                f"- Exact-model dispatch: {_EXACT_MODEL_DISPATCH_NOTE}",
+                "- Downgrade policy: dispatch all configured members of the selected "
+                "panel in parallel. Downgrade only if a configured member cannot run "
+                "due to usage limits or unavailability, and warn me explicitly "
+                "(naming the skipped profile, reason, and active reduced panel). "
+                "Require at least 2 available approved members; if fewer than 2 can "
+                "run, stop and warn me instead of running a single-model council.",
+            )
+        )
     else:
         return None
 
@@ -1320,12 +1448,8 @@ def render_subagent_routing(
     if has_pinned_routes:
         output_lines.extend(
             (
-                "- Exact-model dispatch (for pinned routes above): never substitute "
-                "an unapproved model or a coarse native size tier (`pro`, `flash`, "
-                "`flash_lite`) for a pinned profile. Use native `inherit` only when "
-                "the active thread already matches the exact pinned provider, model, "
-                "and options; otherwise dispatch through an exact-model tool (such "
-                "as `delegate_task`) after checking capabilities.",
+                f"- Exact-model dispatch (for pinned routes above): "
+                f"{_EXACT_MODEL_DISPATCH_NOTE}",
                 "- Fallback policy (for pinned routes above): if a preferred profile "
                 "cannot run due to usage limits or unavailability, use the next "
                 "listed approved profile and warn me explicitly (naming the skipped "
@@ -1382,8 +1506,11 @@ def render_settings_summary(effective: EffectiveSettings) -> str:
         for name in sorted(effective.panels):
             panel = effective.panels[name]
             members = ", ".join(f"`{m.slug}`" for m in panel.members)
+            chair_suffix = (
+                f", chair=`{panel.chair.slug}`" if panel.chair is not None else ""
+            )
             lines.append(
                 f"- `{name}` ({effective.panel_sources[name]}): "
-                f"members=[{members}], chair=`{panel.chair.slug}`"
+                f"members=[{members}]{chair_suffix}"
             )
     return "\n".join(lines)

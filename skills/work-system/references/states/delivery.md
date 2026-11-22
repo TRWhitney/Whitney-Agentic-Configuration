@@ -26,8 +26,11 @@ repeat checks or review affected by the correction.
 ## Commit and finish
 
 Commit after documentation is up to date, both required review axes pass, and validation covers
-the complete change. Save agreed documents and completion records as the work-record guidance
-requires. Stay in delivery while a commit blocker remains.
+the complete change. When I requested a council for this work, run the triggered `council`
+procedure after normal review passes and before committing; if council revisions change code,
+tests, or docs, run one bounded correction review over those changes before committing. Save
+agreed documents and completion records as the work-record guidance requires. Stay in delivery
+while a commit blocker remains.
 
 Apply the commit procedure to the entire working tree, including my pre-existing changes and
 unrelated completed work. Commit each completed result and check that the entire tree is clean

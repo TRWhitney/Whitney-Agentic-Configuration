@@ -35,9 +35,11 @@ profile cross-references, and atomic writes protect the file:
   `review.simplification`, or `primary.<workflow>`)
 - `settings set-primary-mode <switch|advise|off> [--repo]`
 - `settings set-review-cross-family <true|false> [--repo]`
+- `settings set-panel <name> <slug1> <slug2> [<slug> ...] [--chair <slug> | --no-chair] [--repo]`
 - `settings unset <key> [--repo]`
   (`key`: `merge_policy`, `primary.mode`, `review.prefer_cross_family`, `research`,
-  `implementation`, `review.<axis>`, `primary.<workflow>`, `profile.<slug>`, or `repo`)
+  `implementation`, `review.<axis>`, `primary.<workflow>`, `profile.<slug>`, `panel.<name>`,
+  `panel-chair.<name>`, or `repo`)
 
 ## Result
 

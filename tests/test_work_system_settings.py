@@ -455,9 +455,15 @@ class WorkSystemSettingsTests(unittest.TestCase):
                 {
                     "agents": {
                         "profiles": {
-                            "sol": {"provider": "codex", "model": "gpt-6.2-sol"}
+                            "sol": {"provider": "codex", "model": "gpt-6.2-sol"},
+                            "neon": {
+                                "provider": "antigravity",
+                                "model": "gemini-4-neon",
+                            },
                         },
-                        "panels": {"c": {"members": ["sol"], "chair": "missing"}},
+                        "panels": {
+                            "c": {"members": ["sol", "neon"], "chair": "missing"}
+                        },
                     }
                 },
                 "Unknown profile 'missing'",
@@ -703,6 +709,246 @@ class WorkSystemSettingsTests(unittest.TestCase):
             "settings",
             expected_returncode=2,
         )
+
+    def test_panel_optional_chair_cli_and_council_routing(self) -> None:
+        self.run_nav(
+            "settings",
+            "set-profile",
+            "sol",
+            "--provider",
+            "codex",
+            "--model",
+            "gpt-6.2-sol",
+            "--option",
+            "reasoningEffort=high",
+        )
+        self.run_nav(
+            "settings",
+            "set-profile",
+            "neon",
+            "--provider",
+            "antigravity",
+            "--model",
+            "gemini-4-neon",
+            "--option",
+            "thought_level=high",
+        )
+        self.run_nav(
+            "settings",
+            "set-profile",
+            "opus",
+            "--provider",
+            "antigravity",
+            "--model",
+            "claude-opus-5-5",
+            "--option",
+            "thought_level=high",
+        )
+
+        single = self.run_nav(
+            "settings", "set-panel", "default", "sol", expected_returncode=2
+        )
+        self.assertIn("at least 2", single.stderr)
+
+        created = self.run_nav(
+            "settings", "set-panel", "default", "sol", "neon", "opus"
+        ).stdout
+        self.assertIn("members=[`sol`, `neon`, `opus`]", created)
+        self.assertNotIn("chair=", created)
+
+        blocked = self.run_nav(
+            "settings", "remove-profile", "opus", expected_returncode=2
+        )
+        self.assertIn("Unknown profile 'opus'", blocked.stderr)
+
+        council = self.run_nav("procedure", "novel-work", "delivery", "council").stdout
+        self.assertIn("Procedure status: triggered", council)
+        self.assertIn("## Agent routing (council)", council)
+        self.assertIn("`default`", council)
+        self.assertIn("`sol`", council)
+        self.assertIn("`neon`", council)
+        self.assertIn("`opus`", council)
+        self.assertIn("at least 2", council)
+        self.assertIn("coarse native size tier", council)
+        self.assertIn(
+            "procedure question discovery council",
+            self.run_nav("resume", "question", "discovery").stdout,
+        )
+        self.assertNotIn(
+            "`council`",
+            self.run_nav(
+                "resume", "subagent-implementation", "subagent-implementation"
+            ).stdout,
+        )
+        self.run_nav(
+            "procedure",
+            "subagent-implementation",
+            "subagent-implementation",
+            "council",
+            expected_returncode=2,
+        )
+
+        self.run_nav(
+            "settings",
+            "set-profile",
+            "chair_only",
+            "--provider",
+            "codex",
+            "--model",
+            "gpt-6.2-astra",
+        )
+
+        with_chair = self.run_nav(
+            "settings",
+            "set-panel",
+            "default",
+            "sol",
+            "neon",
+            "opus",
+            "--chair",
+            "chair_only",
+        ).stdout
+        self.assertIn("chair=`chair_only`", with_chair)
+        council_with_chair = self.run_nav(
+            "procedure", "novel-work", "planning", "council"
+        ).stdout
+        self.assertIn("chair: `chair_only`", council_with_chair)
+
+        blocked_chair = self.run_nav(
+            "settings", "remove-profile", "chair_only", expected_returncode=2
+        )
+        self.assertIn("Unknown profile 'chair_only'", blocked_chair.stderr)
+        self.assertIn("agents.panels.default.chair", blocked_chair.stderr)
+
+        repo_override = self.run_nav(
+            "settings", "set-panel", "default", "sol", "neon", "--repo"
+        ).stdout
+        self.assertIn("members=[`sol`, `neon`], chair=`chair_only`", repo_override)
+
+        cleared_chair = self.run_nav(
+            "settings", "unset", "panel-chair.default", "--repo"
+        ).stdout
+        self.assertIn("members=[`sol`, `neon`]", cleared_chair)
+        self.assertNotIn("chair=`chair_only`", cleared_chair)
+
+        cleared_panel = self.run_nav(
+            "settings", "unset", "panel.default", "--repo"
+        ).stdout
+        self.assertNotIn("## Panels", cleared_panel)
+        council_unconfigured = self.run_nav(
+            "procedure", "novel-work", "delivery", "council"
+        ).stdout
+        self.assertNotIn("## Agent routing (council)", council_unconfigured)
+
+        revive_blocked = self.run_nav(
+            "settings",
+            "unset",
+            "panel-chair.default",
+            "--repo",
+            expected_returncode=2,
+        )
+        self.assertIn("is unset in repository override", revive_blocked.stderr)
+
+        no_chair_repo = self.run_nav(
+            "settings",
+            "set-panel",
+            "default",
+            "sol",
+            "neon",
+            "--no-chair",
+            "--repo",
+        ).stdout
+        self.assertIn("members=[`sol`, `neon`]", no_chair_repo)
+        self.assertNotIn("chair=`chair_only`", no_chair_repo)
+
+        no_chair_user = self.run_nav(
+            "settings", "set-panel", "default", "sol", "neon", "--no-chair"
+        ).stdout
+        self.assertNotIn("chair=`chair_only`", no_chair_user)
+
+        self.run_nav("settings", "set-panel", "qa", "sol", "neon")
+        self.run_nav("settings", "set-panel", "qa.chair", "sol", "opus")
+        after_dot_remove = self.run_nav("settings", "unset", "panel.qa.chair").stdout
+        self.assertNotIn("`qa.chair`", after_dot_remove)
+        self.assertIn("`qa`", after_dot_remove)
+
+        raw = json.loads(self.user_settings.read_text(encoding="utf-8"))
+        repo_key = self.repo.resolve().as_posix()
+        raw.setdefault("repositories", {}).setdefault(repo_key, {}).setdefault(
+            "agents", {}
+        )["panels"] = None
+        self.user_settings.write_text(json.dumps(raw), encoding="utf-8")
+        blocked_under_null = self.run_nav(
+            "settings",
+            "set-panel",
+            "local_only",
+            "sol",
+            "neon",
+            "--repo",
+            expected_returncode=2,
+        )
+        self.assertIn("Panels are disabled (null)", blocked_under_null.stderr)
+
+        raw["repositories"][repo_key]["agents"] = None
+        self.user_settings.write_text(json.dumps(raw), encoding="utf-8")
+        blocked_chair_agents_null = self.run_nav(
+            "settings",
+            "unset",
+            "panel-chair.default",
+            "--repo",
+            expected_returncode=2,
+        )
+        self.assertIn("Agents are unset", blocked_chair_agents_null.stderr)
+        still_masked = self.run_nav(
+            "settings", "unset", "panel.default", "--repo"
+        ).stdout
+        self.assertNotIn("## Panels", still_masked)
+        self.assertIn("## Profiles\n- None configured.", still_masked)
+
+        self.user_settings.write_text(
+            json.dumps(
+                {
+                    "agents": {
+                        "profiles": {
+                            "sol": {"provider": "codex", "model": "gpt-6.2-sol"},
+                            "neon": {
+                                "provider": "antigravity",
+                                "model": "gemini-4-neon",
+                            },
+                        },
+                        "panels": {"legacy": {"members": ["sol"]}},
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.run_nav("resume", "novel-work", "planning")
+        legacy_council = self.run_nav(
+            "procedure", "novel-work", "delivery", "council"
+        ).stdout
+        self.assertIn("ineligible: fewer than 2 configured members", legacy_council)
+        repaired = self.run_nav("settings", "set-panel", "legacy", "sol", "neon").stdout
+        self.assertIn("members=[`sol`, `neon`]", repaired)
+        removed_user = self.run_nav("settings", "unset", "panel.legacy").stdout
+        self.assertNotIn("## Panels", removed_user)
+
+    def test_starter_defaults_include_three_member_council_panel(self) -> None:
+        starter_path = REPO_ROOT / "config" / "work-system-settings.json"
+        self.user_settings.write_text(
+            starter_path.read_text(encoding="utf-8"), encoding="utf-8"
+        )
+        shown = self.run_nav("settings", "show").stdout
+        self.assertIn(
+            "`antigravity-claude-opus-5-5-high` (provider=`antigravity`, "
+            'model=`claude-opus-5-5`, options={"thought_level": "high"})',
+            shown,
+        )
+        self.assertIn(
+            "members=[`codex-gpt-6.2-sol-high`, `antigravity-gemini-4-neon-high`, "
+            "`antigravity-claude-opus-5-5-high`]",
+            shown,
+        )
+        self.assertNotIn("chair=", shown)
 
 
 if __name__ == "__main__":

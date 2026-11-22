@@ -384,6 +384,14 @@ def build_parser() -> argparse.ArgumentParser:
             rcf.add_argument("enabled", choices=("true", "false"))
             add_scope_flags(rcf)
 
+            spn = actions.add_parser("set-panel")
+            spn.add_argument("name")
+            spn.add_argument("members", nargs="+")
+            chair_group = spn.add_mutually_exclusive_group()
+            chair_group.add_argument("--chair")
+            chair_group.add_argument("--no-chair", action="store_true")
+            add_scope_flags(spn)
+
             unset_cmd = actions.add_parser("unset")
             unset_cmd.add_argument("key")
             add_scope_flags(unset_cmd)
@@ -512,6 +520,15 @@ def run_settings(args: argparse.Namespace) -> str:
     elif action == "set-review-cross-family":
         updated_path = user_settings.set_review_cross_family(
             args.enabled == "true", repo=use_repo, repo_key=repo_key
+        )
+    elif action == "set-panel":
+        updated_path = user_settings.set_panel(
+            args.name,
+            args.members,
+            chair=args.chair,
+            clear_chair=args.no_chair,
+            repo=use_repo,
+            repo_key=repo_key,
         )
     else:
         updated_path = user_settings.unset_setting(
