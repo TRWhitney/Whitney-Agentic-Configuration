@@ -673,6 +673,34 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
                 )
         self.assertFalse(self.path().exists())
 
+    def test_t3code_delegated_child_thread_id_with_colons_and_percent_works(
+        self,
+    ) -> None:
+        child_id = (
+            "thread:delegated-task:command%3Amcp%3A"
+            "de3576e4-ed85-4311-af4f-aeb2686e3c21%3A"
+            "delegate-task%3Aaa32159c-0120-4058-8936-fc89fe529daa"
+        )
+        xdg_state = self.directory / "xdg-state"
+        self.environment["XDG_STATE_HOME"] = str(xdg_state)
+        self.environment["T3CODE_THREAD_ID"] = child_id
+        self.run_nav("start", "question")
+        filename = hashlib.sha256(child_id.encode("utf-8")).hexdigest() + ".json"
+        expected = xdg_state / "work-system/state" / filename
+        self.assertEqual(
+            json.loads(expected.read_text()),
+            {"workflow": "question", "state": "discovery"},
+        )
+        self.assertIn("Discovery State", self.run_nav("resume"))
+
+        self.environment.pop("T3CODE_THREAD_ID")
+        self.environment.pop("CODEX_THREAD_ID")
+        explicit = self.run_nav("start", "action", "--conversation", child_id)
+        self.assertIn(f"--conversation {child_id}", explicit)
+        self.assertIn(
+            "Discovery State", self.run_nav("resume", "--conversation", child_id)
+        )
+
     def test_invalid_progress_is_preserved_and_other_conversations_can_resume(
         self,
     ) -> None:

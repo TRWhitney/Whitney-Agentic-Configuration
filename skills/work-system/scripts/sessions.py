@@ -42,7 +42,7 @@ def conversation_id(identifier: str | None) -> str:
         raise ConversationIdError(
             "Conversation ID unavailable. Supply --conversation <id>."
         )
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", value):
+    if not re.fullmatch(r"[A-Za-z0-9_:%-]{1,500}", value):
         raise ConversationIdError("Invalid conversation ID.")
     return value
 
