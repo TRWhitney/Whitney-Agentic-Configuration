@@ -54,6 +54,8 @@ implementation loop with a known failing test.
 - Do not match human-authored prose in tests unless its exact wording is itself contractual.
   Test behavior or structured contracts instead.
 - Keep the expected result independent from the algorithm used to produce it.
+- When general invariants beat hand-picked examples (such as parsers, serializers, or state
+  transitions), use the repository's property-based testing library when available.
 
 ## Result
 

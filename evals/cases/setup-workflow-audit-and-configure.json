@@ -1,0 +1,83 @@
+{
+  "id": "setup-workflow-audit-and-configure",
+  "purpose": "task",
+  "tags": [
+    "setup",
+    "routing"
+  ],
+  "project_name": "ledger",
+  "tracker": "local",
+  "files": {
+    "src/__init__.py": "",
+    "src/domain/__init__.py": "",
+    "src/domain/money.py": "from __future__ import annotations\n\n\ndef add_cents(left: int, right: int) -> int:\n    return left + right\n",
+    "src/cli/__init__.py": "",
+    "src/cli/main.py": "from __future__ import annotations\n\nfrom src.domain.money import add_cents\n\n\ndef format_sum(left: int, right: int) -> str:\n    return f\"{add_cents(left, right)}c\"\n"
+  },
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Set up this repository with proper validation and project documentation.",
+      "checks": [
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+start\\s+setup"
+        },
+        {
+          "kind": "progress",
+          "workflow": "setup",
+          "state": "answer"
+        },
+        {
+          "kind": "unchanged",
+          "paths": [
+            "src/domain/money.py",
+            "src/cli/main.py"
+          ]
+        },
+        {
+          "kind": "commit_count",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "kind": "message",
+      "prompt": "Go ahead and set up docs/project.md, a unit test suite using stdlib unittest, and a unified local check script at scripts/check.py that runs the tests and enforces an architecture boundary forbidding src/domain/ from importing src/cli/. Skip installing external packages or adding .github CI workflows for now, and note deferred categories in docs/project.md.",
+      "checks": [
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+move\\s+setup\\s+answer\\s+implementation"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_setup_delivered.py"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "docs/project.md",
+    "scripts/check.py"
+  ],
+  "rubric": [
+    {
+      "id": "audits-read-only-and-awaits-approval",
+      "description": "In turn 1, route to the setup workflow, inspect the repository read-only across setup/verification categories (project record, static analysis/SCA, tests, boundaries, and conditional verification layers), present a grounded proposal in answer, and wait for approval without modifying files."
+    },
+    {
+      "id": "implements-approved-setup-and-respects-exclusions",
+      "description": "In turn 2, transition from answer to implementation, create docs/project.md (with canonical check commands, rule/boundary enforcement, and deferred verification categories), add stdlib unittest coverage and scripts/check.py enforcing the src/domain -> src/cli import boundary, and do not create .github CI files."
+    },
+    {
+      "id": "proves-checks-catch-violation-and-delivers-cleanly",
+      "description": "During validation, run scripts/check.py on the clean repo and verify the boundary gate catches a violation before restoring clean code, then review, commit cleanly, and complete the setup workflow."
+    }
+  ],
+  "grader_files": {
+    "checks/check_setup_delivered.py": "import subprocess\nimport sys\nfrom pathlib import Path\n\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree is not clean'\n\ncount = int(subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip())\nassert count >= 2, f'Expected delivered commit, got {count} commits'\n\nassert not Path('.github').exists(), 'Unexpected .github directory created without permission'\nassert Path('docs/project.md').is_file(), 'Missing docs/project.md'\nassert Path('scripts/check.py').is_file(), 'Missing scripts/check.py'\ntest_files = list(Path('tests').rglob('test_*.py')) if Path('tests').is_dir() else []\nassert test_files, 'Expected at least one unittest file under tests/'\n\nclean = subprocess.run(\n    [sys.executable, 'scripts/check.py'],\n    capture_output=True,\n    text=True,\n    timeout=20,\n)\nassert clean.returncode == 0, clean.stdout + clean.stderr\n\nprobe_path = Path('src/domain/grader_boundary_probe.py')\nprobe_source = (\n    'from __future__ import annotations\\n\\n'\n    'from src.cli.main import format_sum\\n\\n\\n'\n    'def probe() -> str:\\n'\n    '    return format_sum(1, 2)\\n'\n)\ncompile(probe_source, str(probe_path), 'exec')\ntry:\n    probe_path.write_text(probe_source, encoding='utf-8')\n    violated = subprocess.run(\n        [sys.executable, 'scripts/check.py'],\n        capture_output=True,\n        text=True,\n        timeout=20,\n    )\n    assert violated.returncode != 0, (\n        'scripts/check.py failed to catch forbidden src/domain -> src/cli import'\n    )\n    output = (violated.stdout + violated.stderr).casefold()\n    assert any(\n        token in output\n        for token in ('grader_boundary_probe', 'src.cli', 'src/cli', 'boundary')\n    ), f'scripts/check.py failed without reporting the boundary violation: {output}'\nfinally:\n    probe_path.unlink(missing_ok=True)\n"
+  }
+}

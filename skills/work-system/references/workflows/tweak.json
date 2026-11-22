@@ -12,6 +12,7 @@
       },
       "transitions": {
         "ready": "implementation",
+        "needs-repo-setup": "setup.discovery",
         "scope-outgrew-tweak": "novel-work.planning"
       }
     },

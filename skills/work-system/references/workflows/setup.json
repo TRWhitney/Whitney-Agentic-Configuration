@@ -1,0 +1,107 @@
+{
+  "name": "setup",
+  "entry-state": "discovery",
+  "persistence": "conversational",
+  "states": {
+    "discovery": {
+      "procedures": {
+        "repo-setup": {
+          "status": "required",
+          "cue": "Audit the repository's project record, tracker, codebase boundaries, static analysis, SCA, testing, and verification layers, and prepare a grounded setup plan."
+        }
+      },
+      "transitions": {
+        "plan-ready": "answer"
+      }
+    },
+    "answer": {
+      "procedures": {},
+      "transitions": {
+        "answered": "complete",
+        "setup-approved": "implementation",
+        "scope-outgrew-setup": "novel-work.planning",
+        "missing-evidence": "discovery"
+      }
+    },
+    "implementation": {
+      "procedures": {
+        "delegate": {
+          "status": "allowed",
+          "cue": "Use when a task can be assigned separately and benefits from fresh context."
+        },
+        "tracking": {
+          "status": "triggered",
+          "cue": "The approved setup sets or changes this repository's tracker."
+        },
+        "testing": {
+          "status": "triggered",
+          "cue": "Use when setup adds or changes tests, test harnesses, or behavior."
+        },
+        "prevent-recurrence": {
+          "status": "triggered",
+          "cue": "Use when setup introduces a check or boundary to prevent a recurring failure mode."
+        }
+      },
+      "transitions": {
+        "implemented": "validation",
+        "misunderstood-requirement": "discovery",
+        "scope-outgrew-setup": "novel-work.planning"
+      },
+      "formats": {
+        "project-operations": {
+          "cue": "Use when establishing or changing reusable project setup and operating instructions."
+        },
+        "project-records": {
+          "cue": "Use when creating or updating docs/project.md."
+        }
+      }
+    },
+    "validation": {
+      "procedures": {
+        "validate-recurrence-prevention": {
+          "status": "triggered",
+          "cue": "Use to verify that newly configured checks or boundaries catch a deliberate violation."
+        }
+      },
+      "transitions": {
+        "passed": "delivery",
+        "implementation-defect": "implementation",
+        "misunderstood-requirement": "discovery",
+        "validation-setup-failure": "validation",
+        "scope-outgrew-setup": "novel-work.planning"
+      }
+    },
+    "delivery": {
+      "procedures": {
+        "documentation": {
+          "status": "required",
+          "cue": "Update documentation affected by the setup, including docs/project.md.",
+          "formats": {
+            "project-operations": {
+              "cue": "Use when creating or maintaining project setup and operating documentation."
+            },
+            "project-records": {
+              "cue": "Use when recording shared project agreements and configured checks in docs/project.md."
+            }
+          }
+        },
+        "review": {
+          "status": "required",
+          "cue": "Review the validated setup against the approved plan and look for engineering problems."
+        },
+        "commit": {
+          "status": "required",
+          "cue": "Commit all completed changes, grouped by result."
+        }
+      },
+      "transitions": {
+        "delivered": "complete",
+        "implementation-defect": "implementation",
+        "evidence-gap": "validation",
+        "misunderstood-requirement": "discovery",
+        "delivery-artifact-failure": "delivery",
+        "scope-outgrew-setup": "novel-work.planning"
+      }
+    }
+  }
+}

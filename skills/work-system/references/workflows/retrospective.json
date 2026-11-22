@@ -19,6 +19,7 @@
       "transitions": {
         "answered": "complete",
         "hardening-approved": "implementation",
+        "needs-repo-setup": "setup.discovery",
         "scope-outgrew-retrospective": "novel-work.planning",
         "missing-evidence": "discovery"
       }

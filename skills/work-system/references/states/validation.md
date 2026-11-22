@@ -23,7 +23,9 @@ checks for the changed code, its dependencies, and risk:
 - every configured linter with no findings;
 - every configured type checker passing;
 - no `Any` unless no sensible typed alternative exists;
+- every configured SCA, security, or architecture-boundary check passing;
 - focused tests and affected regression suites;
+- configured property-based, runtime-driver, feature-map, or formal/model checks when applicable;
 - broader regression, build, packaging, or integration checks required by the change;
 - direct execution of the accepted behavior.
 

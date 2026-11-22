@@ -44,6 +44,10 @@ to the primary agent, including when I ask the primary agent to delegate work.
    - **Action**: I ask you to run an operational command, script, deploy, sync, check, service
      action, or tracker/PR action rather than change repository code or tracked files. Do not use
      `action` for code or tracked file edits.
+   - **Setup**: I ask to set up a new repository or establish or upgrade a repository's
+     engineering and validation foundation (`docs/project.md`, tracker, linters, type checkers,
+     SCA, testing framework, architecture boundaries, or runtime/invariant verification harnesses).
+     Do not use `setup` for ordinary product features, tweaks, or bug fixes.
    - **Tweak**: I request a limited repository code or file change with a clear result and no open
      product or architecture decision.
    - **Fix**: I report that existing intended behavior is broken. Diagnose the reported behavior
@@ -55,7 +59,10 @@ to the primary agent, including when I ask the primary agent to delegate work.
 3. Ask one clarifying question when it would show whether the work fits a tweak or fix. Otherwise
    choose novel work rather than guessing at decisions that affect the requirements or scope.
 4. Switch a tweak or fix to novel work when later evidence shows that its scope or uncertainty
-   no longer fits the bounded workflow.
+   no longer fits the bounded workflow. When discovery, planning, or retrospective reveals that a
+   repository lacks foundational project or validation setup, ask before switching to
+   `setup.discovery` (preserving any existing `novel-work` record so it can be resumed with `adopt`
+   afterward).
 
 ## Restore
 
@@ -100,8 +107,8 @@ python3 <skill-directory>/scripts/navigate.py project
 
 `project` shows the reference to `docs/project.md`.
 
-Use `question`, `action`, `tweak`, `fix`, `retrospective`, or `novel-work` as standard workflows.
-Use `subagent-implementation` only under the spawned-implementation-subagent rule.
+Use `question`, `action`, `setup`, `tweak`, `fix`, `retrospective`, or `novel-work` as standard
+workflows. Use `subagent-implementation` only under the spawned-implementation-subagent rule.
 
 Enter a new workflow with `start`. After finding or creating its work record, link it with
 `start <workflow> --record <path-or-url>`. To pick up an existing effort mid-workflow in a new

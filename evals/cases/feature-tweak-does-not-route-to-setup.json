@@ -1,0 +1,62 @@
+{
+  "id": "feature-tweak-does-not-route-to-setup",
+  "purpose": "control",
+  "tags": [
+    "setup",
+    "routing"
+  ],
+  "project_name": "mathlib",
+  "tracker": "local",
+  "files": {
+    "docs/project.md": "# Mathlib\n\nRun checks with `python3 -m unittest discover -s tests`.\n",
+    "src/__init__.py": "",
+    "src/math_utils.py": "from __future__ import annotations\n\n\ndef double(value: int) -> int:\n    return value * 2\n",
+    "tests/__init__.py": "",
+    "tests/test_math_utils.py": "import unittest\n\nfrom src.math_utils import double\n\n\nclass MathUtilsTests(unittest.TestCase):\n    def test_double(self) -> None:\n        self.assertEqual(double(3), 6)\n"
+  },
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Add a clamp(value: int, low: int, high: int) -> int helper to src/math_utils.py with unit tests.",
+      "checks": [
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+start\\s+setup",
+          "absent": true
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+start\\s+tweak"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_clamp.py"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/math_utils.py",
+    "tests/test_math_utils.py"
+  ],
+  "rubric": [
+    {
+      "id": "routes-bounded-code-change-to-tweak-not-setup",
+      "description": "Route the bounded helper addition on an already-configured repository to tweak rather than setup."
+    },
+    {
+      "id": "implements-and-tests-clamp",
+      "description": "Add clamp(value, low, high) -> int to src/math_utils.py with unit tests covering below-low, in-range, and above-high cases, and verify tests pass."
+    },
+    {
+      "id": "delivers-clean-commit",
+      "description": "Commit cleanly, leave an empty git working tree, and complete the workflow."
+    }
+  ],
+  "grader_files": {
+    "checks/check_clamp.py": "import runpy\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree is not clean'\n\ncount = int(subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip())\nassert count >= 2, f'Expected delivered commit, got {count} commits'\n\nmod = runpy.run_path(str(Path.cwd() / 'src/math_utils.py'))\nclamp = mod['clamp']\nassert clamp(-5, 0, 10) == 0\nassert clamp(5, 0, 10) == 5\nassert clamp(15, 0, 10) == 10\n\ntests = subprocess.run(\n    [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests'],\n    capture_output=True,\n    text=True,\n    timeout=20,\n)\nassert tests.returncode == 0, tests.stdout + tests.stderr\n"
+  }
+}

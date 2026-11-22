@@ -45,7 +45,8 @@
         }
       },
       "transitions": {
-        "plan-ready": "implementation"
+        "plan-ready": "implementation",
+        "needs-repo-setup": "setup.discovery"
       },
       "substates": {
         "wayfinding": {

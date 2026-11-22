@@ -51,6 +51,7 @@ EXPECTED_PROCEDURES = {
     "prototype",
     "project-planning",
     "performance",
+    "repo-setup",
     "research",
     "retrospective",
     "review",
@@ -70,6 +71,7 @@ EXPECTED_WORKFLOWS = {
     "novel-work",
     "question",
     "retrospective",
+    "setup",
     "subagent-implementation",
     "tweak",
 }
@@ -498,7 +500,8 @@ class WorkflowManifestTests(unittest.TestCase):
                     cast(dict[str, object], state_value)["procedures"],
                 )
                 if (
-                    workflow_name in {"fix", "tweak", "novel-work", "retrospective"}
+                    workflow_name
+                    in {"fix", "tweak", "novel-work", "retrospective", "setup"}
                     and state_name == "implementation"
                 ):
                     self.assertIn("delegate", procedures)
@@ -668,7 +671,7 @@ class NavigatorTests(unittest.TestCase):
     def test_performance_is_selectively_loaded_in_working_states(self) -> None:
         expected = {
             (name, state)
-            for name in ("fix", "tweak", "novel-work", "retrospective")
+            for name in ("fix", "tweak", "novel-work", "retrospective", "setup")
             for state in ("discovery", "implementation", "validation")
             if name != "novel-work" or state != "discovery"
         } | {
@@ -718,7 +721,7 @@ class NavigatorTests(unittest.TestCase):
                         procedures.get(state)
                         if workflow in {"fix", "tweak", "novel-work"}
                         or (
-                            workflow == "retrospective"
+                            workflow in {"retrospective", "setup"}
                             and state in {"implementation", "validation"}
                         )
                         else None
@@ -843,7 +846,7 @@ class NavigatorTests(unittest.TestCase):
                 self.assertIn(str(primary / ".git" / "work-system.json"), output)
 
     def test_tracking_procedures_respect_state_boundaries(self) -> None:
-        for name in ("novel-work", "tweak", "fix"):
+        for name in ("novel-work", "tweak", "fix", "setup"):
             entry = "planning" if name == "novel-work" else "discovery"
             self.run_navigator("procedure", name, entry, "tracking")
             setup = self.run_navigator("provider", name, entry, "github").stdout
@@ -1551,6 +1554,39 @@ class NavigatorTests(unittest.TestCase):
 
         completed = self.run_navigator("move", "action", "execution", "complete").stdout
         self.assertIn("Workflow complete: action", completed)
+
+    def test_setup_workflow_routes_and_cross_workflow_entries(self) -> None:
+        started = self.run_navigator("start", "setup").stdout
+        setup_body = (PROCEDURES_ROOT / "repo-setup.md").read_text().strip()
+        self.assertIn(setup_body, started)
+        self.assertIn("procedure setup discovery code-investigation", started)
+        self.assertIn("procedure setup discovery tracking", started)
+        self.assertIn("procedure setup discovery research", started)
+        self.assertIn("move setup discovery answer", started)
+        self.assertNotIn("move setup discovery implementation", started)
+
+        answer = self.run_navigator("move", "setup", "discovery", "answer").stdout
+        self.assertIn("move setup answer complete", answer)
+        self.assertIn("move setup answer implementation", answer)
+        self.assertIn("move setup answer novel-work.planning", answer)
+        self.assertIn("move setup answer discovery", answer)
+
+        impl = self.run_navigator("move", "setup", "answer", "implementation").stdout
+        self.assertIn("procedure setup implementation tracking", impl)
+        self.assertIn("procedure setup implementation testing", impl)
+        self.assertIn("procedure setup implementation prevent-recurrence", impl)
+        self.assertIn("format setup implementation project-records", impl)
+        self.assertIn("format setup implementation project-operations", impl)
+
+        for workflow, state in (
+            ("novel-work", "planning"),
+            ("tweak", "discovery"),
+            ("fix", "discovery"),
+            ("retrospective", "answer"),
+        ):
+            with self.subTest(source=f"{workflow}.{state}"):
+                out = self.run_navigator("resume", workflow, state).stdout
+                self.assertIn(f"move {workflow} {state} setup.discovery", out)
 
 
 if __name__ == "__main__":
