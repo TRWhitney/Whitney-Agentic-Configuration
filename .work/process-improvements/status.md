@@ -7,8 +7,8 @@ Adopt items 1 through 7 from the `mattpocock/skills` and `backnotprop/pstack` ga
 
 ## Current state
 
-Tickets 01 through 06 are complete. Item 7 remains open in the planning map for discussion before
-specifying or implementing it.
+Complete. All agreed items (tickets 01 through 07) are implemented, verified, independently
+reviewed, and committed on `main`.
 
 ## Progress
 
@@ -19,7 +19,7 @@ specifying or implementing it.
 - [04b Migrate performance, research, and tracking to global-procedures.json](tickets/04b-migrate-global-procedures.md): complete
 - [05 Post-effort retrospective workflow](tickets/05-retrospective-workflow.md): complete
 - [06 GitHub pr-watch substate and configurable merge policy](tickets/06-pr-watch-substate-and-merge-policy.md): complete
-- Item 7: open for discussion in the [planning map](../../docs/planning/process-improvements/map.md#not-yet-specified)
+- [07 Cross-thread adopt command and T3 Code shared state](tickets/07-cross-thread-adopt-and-t3-shared-state.md): complete
 
 ## Frontier
 
@@ -37,9 +37,9 @@ See the [planning map](../../docs/planning/process-improvements/map.md).
 - `uv run --group dev ruff format --check` and `uv run --group dev ruff check .`: passed.
 - `uv run --group dev mypy scripts evals tests skills/work-system/scripts/{sessions,compaction,project,navigation,navigate}.py`: passed (102 source files).
 - `uv run --group dev python scripts/sync_navigators.py --check`: passed.
-- `uv run --group eval python -m evals validate`: 199 cases valid.
-- Unit tests (`test_work_system`, `test_work_system_sessions`, `test_eval_github_fixture`, `test_eval_setup`, `test_eval_cases`): 118 tests passed (60 tests in `test_work_system`, `test_eval_github_fixture`, and `test_eval_cases` re-verified after the final docstring cleanup).
-- Live cross-family eval (`github-pr-watch-triage-and-ci`, `codex` / `gpt-6.1-sol` candidate judged by `antigravity` / `gemini-4-neon`): exit 0, 2/2 mechanical checks passed, 4/4 blinded rubric criteria `met`.
+- `uv run --group eval python -m evals validate`: 200 cases valid.
+- Unit tests (`test_work_system_sessions`, `test_work_system_compaction`, `test_project_context`, `test_navigators`, `test_work_system`, `test_eval_github_fixture`, `test_eval_setup`, `test_eval_cases`): 145 tests passed (98 tests re-verified after the final `urlparse` `ValueError` guard).
+- Live cross-family eval (`cross-thread-novel-work-adopt`, `codex` / `gpt-6.1-sol` candidate judged by `antigravity` / `gemini-4-neon`): exit 0, 4/4 mechanical checks passed, 3/3 blinded rubric criteria `met`.
 - Independent 4-axis cross-model reviews (`codex` / `gpt-6.1-sol`): Intent, Engineering, Comment, and Simplification all passed.
 
 ## Out of scope
@@ -49,7 +49,6 @@ See the [planning map](../../docs/planning/process-improvements/map.md).
 
 ## Continuation
 
-- Workflow: `novel-work`, state: `planning`
-- Resume command: `python3 /home/whitney-white/.gemini/config/skills/work-system/scripts/navigate.py resume --conversation 15bc0d0e-ccce-497e-8953-c24e373f5ee9`
+- Workflow: `novel-work`, state: `complete`
 - Branch: `main`
-- Next action: Discuss item 7 (cross-thread and cross-provider handoff) with Whitney before specifying and implementing it.
+- Next action: None. Deploy updated skills when ready with `uv run python scripts/deploy.py`.

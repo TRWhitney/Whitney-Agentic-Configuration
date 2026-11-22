@@ -20,10 +20,13 @@ command reads the event's conversation ID and runs the navigator to restore that
 workflow, substate and work-record link. Read the linked record before continuing. If a runtime
 provides no hook output, use the manual resume command from `SKILL.md`.
 
-Normal navigator commands identify conversations through `CODEX_THREAD_ID`,
-`CLAUDE_CODE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, or `T3CODE_THREAD_ID`. Automatic Claude
-recovery requires `CLAUDE_CODE_SESSION_ID`. State stays under the selected application home in
-`work-system/state/` (or `$XDG_STATE_HOME/work-system/state/` when no agent home applies).
+Normal navigator commands prioritize `T3CODE_THREAD_ID` when running inside T3 Code and store that
+thread's state in `$XDG_STATE_HOME/work-system/state/` (default `~/.local/state/work-system/state/`)
+so switching providers within the same T3 Code thread preserves the active workflow automatically.
+Outside T3 Code, commands identify conversations through `CODEX_THREAD_ID`,
+`CLAUDE_CODE_SESSION_ID`, or `ANTIGRAVITY_CONVERSATION_ID`, keeping state under the selected
+application home in `work-system/state/`. Automatic standalone Claude recovery requires
+`CLAUDE_CODE_SESSION_ID`.
 
 Keep the existing work record current during work. The recovery hook reads saved state; it
 cannot reconstruct decisions or findings that were never saved. It creates no replacement work

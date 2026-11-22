@@ -480,11 +480,181 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
         )
         self.assertFalse((self.directory / ".codex").exists())
 
-    def test_provider_thread_id_takes_precedence_over_t3code_thread_id(self) -> None:
-        self.environment["T3CODE_THREAD_ID"] = "t3-outer"
-        self.run_nav("start", "question")
-        self.assertTrue(self.path("conversation-one").is_file())
-        self.assertFalse(self.path("t3-outer").exists())
+    def test_t3code_thread_id_shares_state_across_providers(self) -> None:
+        xdg_state = self.directory / "xdg-state"
+        self.environment["XDG_STATE_HOME"] = str(xdg_state)
+        self.environment["T3CODE_THREAD_ID"] = "t3-shared"
+        commit = self.make_commit("shared-commit")
+        self.run_nav("start", "novel-work")
+        self.run_nav("substate", "enter", "wayfinding")
+        self.run_nav("commit", "add", commit)
+        filename = hashlib.sha256(b"t3-shared").hexdigest() + ".json"
+        shared_file = xdg_state / "work-system/state" / filename
+        self.assertTrue(shared_file.is_file())
+        self.assertFalse(self.path("conversation-one").exists())
+
+        self.environment.pop("CODEX_THREAD_ID")
+        self.environment.pop("CODEX_HOME")
+        self.environment["CLAUDE_CONFIG_DIR"] = str(self.directory / "claude-home")
+        self.environment["CLAUDE_CODE_SESSION_ID"] = "claude-inner"
+        claude_resume = self.run_nav("resume")
+        self.assertIn("Planning:", claude_resume)
+        self.assertIn(commit, self.run_nav("commit", "list"))
+
+        self.environment.pop("CLAUDE_CODE_SESSION_ID")
+        self.environment.pop("CLAUDE_CONFIG_DIR")
+        self.environment["GEMINI_HOME"] = str(self.directory / "gemini-home")
+        self.environment["ANTIGRAVITY_CONVERSATION_ID"] = "agy-inner"
+        self.run_nav("substate", "leave")
+        self.run_nav("move", "novel-work", "planning", "implementation")
+        self.assertEqual(json.loads(shared_file.read_text())["state"], "implementation")
+
+    def test_adopt_picks_up_mid_workflow_across_threads_and_enforces_guards(
+        self,
+    ) -> None:
+        record = self.root / ".work/export/status.md"
+        record.parent.mkdir(parents=True)
+        record.write_text("# Export\n")
+
+        adopted = self.run_nav(
+            "adopt", "novel-work", "validation", "--record", ".work/export/status.md"
+        )
+        self.assertIn("# Validation State", adopted)
+        self.assertIn(str(record), adopted)
+        self.assertEqual(
+            self.progress(),
+            {
+                "workflow": "novel-work",
+                "state": "validation",
+                "record": str(record),
+            },
+        )
+        self.run_nav(
+            "adopt",
+            "novel-work",
+            "delivery",
+            "--record",
+            str(record),
+            success=False,
+        )
+        self.assertEqual(self.progress()["state"], "validation")
+
+        self.environment["CODEX_THREAD_ID"] = "conversation-two"
+        self.assertIn(
+            "requires --record",
+            self.run_nav("adopt", "novel-work", "validation", success=False),
+        )
+        self.assertIn(
+            "Work record not found",
+            self.run_nav(
+                "adopt",
+                "novel-work",
+                "validation",
+                "--record",
+                ".work/missing/status.md",
+                success=False,
+            ),
+        )
+        self.assertIn(
+            "cannot be blank",
+            self.run_nav(
+                "adopt", "novel-work", "validation", "--record", "   ", success=False
+            ),
+        )
+        for bad_url in ("https://", "://", "http:///only-path", "https://["):
+            with self.subTest(bad_url=bad_url):
+                self.assertIn(
+                    "Invalid work-record URL",
+                    self.run_nav(
+                        "adopt",
+                        "novel-work",
+                        "validation",
+                        "--record",
+                        bad_url,
+                        success=False,
+                    ),
+                )
+        self.run_nav(
+            "adopt", "novel-work", "missing", "--record", str(record), success=False
+        )
+        self.run_nav(
+            "adopt",
+            "novel-work",
+            "validation",
+            "--substate",
+            "wayfinding",
+            "--record",
+            str(record),
+            success=False,
+        )
+        self.run_nav(
+            "adopt",
+            "novel-work",
+            "delivery",
+            "--substate",
+            "pr-watch",
+            "--record",
+            str(record),
+            success=False,
+        )
+        self.assertFalse(self.path("conversation-two").exists())
+
+        with_substate = self.run_nav(
+            "adopt",
+            "novel-work",
+            "planning",
+            "--substate",
+            "wayfinding",
+            "--record",
+            str(record),
+        )
+        self.assertIn("Planning:", with_substate)
+        self.assertEqual(self.progress("conversation-two")["substate"], "wayfinding")
+        self.assertIn("Planning:", self.run_nav("resume"))
+
+        self.environment["CODEX_THREAD_ID"] = "conversation-three"
+        self.run_nav("adopt", "fix", "validation")
+        self.assertEqual(
+            self.progress("conversation-three"),
+            {"workflow": "fix", "state": "validation"},
+        )
+
+        self.environment["CODEX_THREAD_ID"] = "conversation-four"
+        (self.root / ".git/work-system.json").write_text(
+            json.dumps({"tracker": "github", "repository": "owner/repo"})
+        )
+        gh_out = self.run_nav(
+            "adopt",
+            "novel-work",
+            "delivery",
+            "--substate",
+            "pr-watch",
+            "--record",
+            "https://github.com/owner/repo/issues/10",
+        )
+        self.assertIn("Merge policy:", gh_out)
+        self.assertEqual(
+            self.progress("conversation-four"),
+            {
+                "workflow": "novel-work",
+                "state": "delivery",
+                "substate": "pr-watch",
+                "record": "https://github.com/owner/repo/issues/10",
+            },
+        )
+
+        self.environment["CODEX_THREAD_ID"] = "conversation-damaged"
+        self.path("conversation-damaged").parent.mkdir(parents=True, exist_ok=True)
+        self.path("conversation-damaged").write_text("{broken")
+        self.run_nav(
+            "adopt",
+            "novel-work",
+            "validation",
+            "--record",
+            "https://github.com/owner/repo/issues/10",
+            success=False,
+        )
+        self.assertEqual(self.path("conversation-damaged").read_text(), "{broken")
 
     def test_explicit_conversation_id_is_kept_in_continuation_commands(self) -> None:
         self.environment.pop("CODEX_THREAD_ID")

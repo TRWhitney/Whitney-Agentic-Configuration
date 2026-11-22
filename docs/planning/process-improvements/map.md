@@ -44,10 +44,17 @@ by behavioral evals. Discuss each item before implementing it.
   configurable `merge_policy` (`manual` default vs. `when-ready`, configurable per user and per
   repository, always overridden by explicit user merge permission).
 
+- [Cross-thread mid-workflow pickup and T3 Code shared state](../../../.work/process-improvements/spec.md#7-cross-thread-mid-workflow-pickup-and-t3-code-shared-state):
+  Skip adding a separate `handoff` procedure for lightweight workflows (`novel-work` work records
+  and tickets already carry handoff context). Add `navigate.py adopt` so any fresh thread or agent
+  can bind directly into an existing effort's recorded workflow, state, substate, and work record,
+  make `Continuation` commands in work records portable (no hardcoded provider home or old
+  `--conversation` ID), and prioritize `T3CODE_THREAD_ID` with a shared XDG state directory so
+  switching providers inside the same T3 Code thread auto-resumes.
+
 ## Not yet specified
 
-- Cross-thread and cross-provider handoff (item 7: lightweight handoff format for `fix`, `tweak`,
-  `question`, and cross-provider continuation; discuss before specifying)
+None; all agreed items 1 through 7 are specified.
 
 ## Out of scope
 

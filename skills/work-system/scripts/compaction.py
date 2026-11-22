@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Configure compaction recovery or restore work from a SessionStart hook."""
 
 from __future__ import annotations
 
@@ -111,8 +110,11 @@ def recover(
         or event.get("source") != "compact"
     ):
         return None
+    t3_thread_id = os.environ.get("T3CODE_THREAD_ID")
     identifier = sessions.conversation_id(
-        core.text(event.get("session_id"), "session_id")
+        t3_thread_id
+        if t3_thread_id
+        else core.text(event.get("session_id"), "session_id")
     )
     cwd = Path(core.text(event.get("cwd"), "cwd"))
     if not cwd.is_absolute() or not cwd.is_dir():
@@ -125,10 +127,11 @@ def recover(
         "ANTIGRAVITY_AGENT",
         "GEMINI_HOME",
         "T3CODE_THREAD_ID",
-        "WORK_SYSTEM_STATE_DIR",
     ):
         environment.pop(variable, None)
-    if application == "codex":
+    if t3_thread_id:
+        environment["T3CODE_THREAD_ID"] = identifier
+    elif application == "codex":
         environment.update(CODEX_HOME=str(home), CODEX_THREAD_ID=identifier)
     else:
         environment.update(
@@ -167,7 +170,11 @@ def recover(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Configure compaction recovery or restore work from a SessionStart hook."
+        )
+    )
     parser.add_argument("command", choices=("configure", "resume"))
     parser.add_argument("--application", choices=("codex", "claude"), required=True)
     parser.add_argument("--config-home", type=Path)

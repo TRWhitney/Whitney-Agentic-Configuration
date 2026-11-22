@@ -320,6 +320,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     for name in (
         "start",
+        "adopt",
         "resume",
         "move",
         "procedure",
@@ -344,6 +345,11 @@ def build_parser() -> argparse.ArgumentParser:
                 action.add_argument("--conversation", default=argparse.SUPPRESS)
         elif name == "start":
             item.add_argument("workflow")
+            item.add_argument("--record")
+        elif name == "adopt":
+            item.add_argument("workflow")
+            item.add_argument("state")
+            item.add_argument("--substate")
             item.add_argument("--record")
         elif name == "resume":
             item.add_argument("workflow", nargs="?")
@@ -491,6 +497,31 @@ def run_saved(
                 )
             if args.record is not None:
                 session.record = sessions.record_location(args.record)
+        elif args.command == "adopt":
+            workflow = provider.workflow(args.workflow)
+            core.state_for(workflow, args.state)
+            if session is not None:
+                raise core.NavigationError(
+                    "A workflow is active in this conversation. Restore, complete, "
+                    "or cancel it before adopting another."
+                )
+            if args.substate is not None:
+                substate_for(workflow, args.state, args.substate)
+            record: str | None = None
+            if args.record is not None:
+                record = sessions.record_location(args.record)
+                if "://" not in record and not Path(record).is_file():
+                    raise core.NavigationError(f"Work record not found: {record}")
+            elif workflow.get("persistence") == "durable":
+                raise core.NavigationError(
+                    f"Adopting {args.workflow} requires --record <path-or-url>."
+                )
+            session = sessions.Session(
+                args.workflow,
+                args.state,
+                substate=args.substate,
+                record=record,
+            )
         elif args.command in {"procedure", "format", "move"}:
             workflow = provider.workflow(args.workflow)
             if session and (session.workflow, session.state) != (

@@ -57,12 +57,15 @@ In T3 Code Settings, add or enable Antigravity, install it if prompted, and sign
 Google account or select Gemini API key authentication. Select a Gemini model for the thread.
 Provider installation and authentication are separate from deploying this repository's files.
 
-Work-system detects Antigravity conversations automatically through `ANTIGRAVITY_CONVERSATION_ID`
-(with `T3CODE_THREAD_ID` as a fallback) and stores state under `$GEMINI_HOME/work-system/state/`
-(or `~/.gemini/work-system/state/` when `GEMINI_HOME` is unset). If a runtime provides no
-conversation ID, pass `--conversation <id>` with a unique, stable ID for the thread; subsequent
-commands preserve that argument. Automatic compaction hook setup currently targets Codex and
-Claude Code only.
+Inside T3 Code, work-system prioritizes `T3CODE_THREAD_ID` and stores thread state in
+`$XDG_STATE_HOME/work-system/state/` (default `~/.local/state/work-system/state/`) so switching
+providers within the same T3 Code thread shares workflow state automatically. Outside T3 Code,
+Antigravity uses `ANTIGRAVITY_CONVERSATION_ID` under `$GEMINI_HOME/work-system/state/` (or
+`~/.gemini/work-system/state/` when `GEMINI_HOME` is unset). If a runtime provides no conversation
+ID, pass `--conversation <id>` with a unique, stable ID for the thread; subsequent commands
+preserve that argument. To pick up an existing effort in a new thread or another agent, run
+`navigate.py adopt <workflow> <state> --record <path-or-url>`. Automatic compaction hook setup
+currently targets Codex and Claude Code only.
 
 ## Repository project records
 

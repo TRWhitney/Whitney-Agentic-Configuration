@@ -117,8 +117,10 @@ does not itself require another issue. Close the parent when its accepted outcom
 ## Continuation
 
 Store status and continuation only in the parent issue, or the single issue for a tweak or fix.
-Update its `Continuation` section with the workflow, state, exact resume command, next action,
-branch, relevant commits, this task's uncommitted paths, and verification results needed to
-continue. Link decision tickets, the planning map, accepted sources, and any PR. Replace stale
-details rather than appending a running log. Keep ticket-specific progress on its existing
-issue; do not create a status issue.
+Update its `Continuation` section with the workflow, state, optional substate, a portable pickup
+command (`python3 <skill-directory>/scripts/navigate.py adopt <workflow> <state> --record <issue-url>`,
+adding `--substate <name>` when active, without hardcoding an agent home path or an earlier
+thread's `--conversation` ID), next action, branch, relevant commits, this task's uncommitted
+paths, and verification results needed to continue. Link decision tickets, the planning map,
+accepted sources, and any PR. Replace stale details rather than appending a running log. Keep
+ticket-specific progress on its existing issue; do not create a status issue.

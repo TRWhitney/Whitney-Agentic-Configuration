@@ -51,9 +51,12 @@ Use `status.md` as the compact continuation index:
 ```
 
 Omit empty optional sections. Link the map, decisions, specification, tickets, research, and
-prototypes instead of copying their detail. Record the exact resume command and next action,
-current branch, relevant commits, this task's uncommitted paths, and redacted verification
-results when continuation requires them.
+prototypes instead of copying their detail. In `Continuation`, record a portable pickup command
+(`python3 <skill-directory>/scripts/navigate.py adopt novel-work <state> --record .work/<effort-slug>/status.md`,
+adding `--substate <name>` when a substate is active) without hardcoding a single agent's home
+path or an earlier thread's `--conversation` ID. Also record the next action, current branch,
+relevant commits, this task's uncommitted paths, and redacted verification results when
+continuation requires them.
 
 Keep the index current by replacing superseded state, blockers, next actions, and verification
 summaries. Do not append a chronological narration of implementation, validation, or review

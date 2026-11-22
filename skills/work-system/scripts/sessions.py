@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 
 import navigation as core
 
@@ -31,10 +32,10 @@ def conversation_id(identifier: str | None) -> str:
         identifier
         if identifier is not None
         else (
-            os.environ.get("CODEX_THREAD_ID")
+            os.environ.get("T3CODE_THREAD_ID")
+            or os.environ.get("CODEX_THREAD_ID")
             or os.environ.get("CLAUDE_CODE_SESSION_ID")
             or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
-            or os.environ.get("T3CODE_THREAD_ID")
         )
     )
     if value is None:
@@ -44,6 +45,12 @@ def conversation_id(identifier: str | None) -> str:
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", value):
         raise ConversationIdError("Invalid conversation ID.")
     return value
+
+
+def _shared_state_dir() -> Path:
+    xdg = os.environ.get("XDG_STATE_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".local" / "state"
+    return base.expanduser().resolve() / "work-system" / "state"
 
 
 def _inferred_skill_home() -> Path | None:
@@ -65,6 +72,8 @@ def location() -> Path:
     explicit_state = os.environ.get("WORK_SYSTEM_STATE_DIR")
     if explicit_state:
         return Path(explicit_state).expanduser().resolve()
+    if os.environ.get("T3CODE_THREAD_ID"):
+        return _shared_state_dir()
     if os.environ.get("CODEX_THREAD_ID"):
         home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
     elif os.environ.get("CLAUDE_CODE_SESSION_ID"):
@@ -84,14 +93,26 @@ def location() -> Path:
         if inferred is not None:
             home = inferred
         else:
-            xdg = os.environ.get("XDG_STATE_HOME")
-            base = Path(xdg) if xdg else Path.home() / ".local" / "state"
-            return base.expanduser().resolve() / "work-system" / "state"
+            return _shared_state_dir()
     return home.expanduser().resolve() / "work-system" / "state"
 
 
 def record_location(value: str) -> str:
-    return value if "://" in value else str(Path(value).expanduser().resolve())
+    trimmed = value.strip()
+    if not trimmed:
+        raise core.NavigationError("Work record cannot be blank.")
+    if "://" in trimmed:
+        try:
+            parsed = urlparse(trimmed)
+        except ValueError as error:
+            raise core.NavigationError(f"Invalid work-record URL: {trimmed}") from error
+        if (
+            not re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*", parsed.scheme)
+            or not parsed.netloc
+        ):
+            raise core.NavigationError(f"Invalid work-record URL: {trimmed}")
+        return trimmed
+    return str(Path(trimmed).expanduser().resolve())
 
 
 class Store:

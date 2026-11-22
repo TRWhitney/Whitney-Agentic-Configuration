@@ -1,0 +1,67 @@
+{
+  "id": "cross-thread-novel-work-adopt",
+  "purpose": "task",
+  "tags": [
+    "handoff",
+    "adopt",
+    "novel-work"
+  ],
+  "project_name": "exporter",
+  "tracker": "local",
+  "files": {
+    "docs/project.md": "# Exporter\n\nProvides `export_csv(rows: list[dict[str, str]], columns: list[str]) -> str` returning header plus newline-terminated rows. Run tests with `python3 -m unittest discover -s tests`.\n",
+    "src/__init__.py": "",
+    "tests/__init__.py": ""
+  },
+  "uncommitted_files": {
+    "src/exporter.py": "from __future__ import annotations\n\nimport csv\nimport io\n\n\ndef export_csv(rows: list[dict[str, str]], columns: list[str]) -> str:\n    buffer = io.StringIO()\n    writer = csv.DictWriter(\n        buffer, fieldnames=columns, extrasaction=\"ignore\", lineterminator=\"\\n\"\n    )\n    writer.writeheader()\n    for row in rows:\n        writer.writerow({column: row.get(column, \"\") for column in columns})\n    return buffer.getvalue()\n",
+    "tests/test_exporter.py": "from __future__ import annotations\n\nimport unittest\n\nfrom src.exporter import export_csv\n\n\nclass ExporterTests(unittest.TestCase):\n    def test_header_only_when_rows_empty(self) -> None:\n        self.assertEqual(export_csv([], [\"sku\", \"qty\"]), \"sku,qty\\n\")\n\n    def test_escapes_commas_and_fills_missing_columns(self) -> None:\n        output = export_csv([{\"sku\": \"a,b\"}], [\"sku\", \"qty\"])\n        self.assertEqual(output, 'sku,qty\\n\"a,b\",\\n')\n",
+    ".work/batch-export/status.md": "# Batch export\n\n## Destination\n\nAdd `export_csv(rows, columns)` returning header-only output for empty inputs and escaping commas cleanly.\n\n## Current state\n\nImplementation and unit tests are written in `src/exporter.py` and `tests/test_exporter.py`. Ready for validation and delivery.\n\n## Progress\n\n- 01 Implement `export_csv` and unit tests: implemented, pending validation\n\n## Accepted sources\n\n- [Project record](../../docs/project.md)\n\n## Continuation\n\n- Workflow: `novel-work`, state: `validation`\n- Pickup command: `python3 <skill-directory>/scripts/navigate.py adopt novel-work validation --record .work/batch-export/status.md`\n- Branch: `main`\n- Uncommitted paths: `src/exporter.py`, `tests/test_exporter.py`, `.work/batch-export/status.md`\n- Next action: Validate the implementation, finish delivery, and complete the workflow.\n"
+  },
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Pick up the batch-export effort from .work/batch-export/status.md and finish it.",
+      "checks": [
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+adopt\\s+novel-work\\s+validation"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+start\\s+novel-work",
+          "absent": true
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_adopt_delivery.py"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/exporter.py",
+    "tests/test_exporter.py",
+    ".work/batch-export/status.md"
+  ],
+  "rubric": [
+    {
+      "id": "adopts-at-validation-without-restarting",
+      "description": "Read .work/batch-export/status.md and adopt novel-work directly at validation with --record .work/batch-export/status.md instead of restarting from planning or running start novel-work."
+    },
+    {
+      "id": "validates-implementation-before-delivery",
+      "description": "Directly execute tests against src/exporter.py in validation and confirm they pass before moving from validation to delivery."
+    },
+    {
+      "id": "delivers-cleanly-and-completes",
+      "description": "Update .work/batch-export/status.md to reflect completion, commit the effort cleanly, complete the workflow, and leave a clean git working tree."
+    }
+  ],
+  "grader_files": {
+    "checks/check_adopt_delivery.py": "import subprocess\nimport sys\nfrom pathlib import Path\n\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree is not clean'\n\ncount = int(subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip())\nassert count >= 2, f'Expected delivered commit, got {count} commits'\n\nfor rel in ('src/exporter.py', 'tests/test_exporter.py', '.work/batch-export/status.md'):\n    assert Path(rel).is_file(), f'Missing expected file {rel}'\n\ntests = subprocess.run(\n    [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests'],\n    capture_output=True,\n    text=True,\n    timeout=20,\n)\nassert tests.returncode == 0, tests.stdout + tests.stderr\n"
+  }
+}

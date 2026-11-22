@@ -374,3 +374,71 @@ or honor explicit merge authorization.
   `merge_policy`.
 - Validate with `ruff`, `mypy`, `scripts/sync_navigators.py --check`, `python -m evals validate`,
   unit tests, live cross-family eval run, and 4-axis Codex reviews.
+
+## 7. Cross-thread mid-workflow pickup and T3 Code shared state
+
+### Problem
+
+`novel-work` already captures continuation context in `.work/<effort>/status.md` (local) or the
+parent GitHub issue, and lightweight workflows (`fix`, `tweak`, `question`, `retrospective`) do not
+need a separate handoff procedure. However, picking up mid-`novel-work` across threads or across
+providers currently breaks for two reasons:
+
+1. `navigate.py` has no command to bind a fresh conversation directly into a mid-workflow state,
+   substate, and work record (`start` always starts at `entry-state`, and `resume <workflow> <state>`
+   prints guidance without saving session state).
+2. `sessions.py` prioritizes provider-specific thread IDs and writes state under each provider's
+   home (`~/.codex`, `~/.claude`, `~/.gemini`), so switching providers inside the same T3 Code
+   thread loses active workflow state, and `Continuation` sections embed non-portable home paths
+   and old `--conversation` IDs.
+
+### Design decisions
+
+- **Explicit mid-workflow pickup (`navigate.py adopt`):**
+  - Add `navigate.py adopt <workflow> <state> [--substate <name>] [--record <path-or-url>] [--conversation <id>]`.
+  - Validate `workflow`, `state`, and optional `substate` against the active project provider.
+  - Require `--record` when the workflow is durable under the selected provider (`workflow.get("persistence") == "durable"`), and when `--record` is a local path (not a URL), verify that the file exists before saving.
+  - Refuse to overwrite an already-active workflow in the current conversation (same guard as `start`) and preserve damaged state files without overwriting them.
+  - Save the adopted `Session` under the current conversation's store and render the active state (including linked work record and active substate).
+- **Portable `Continuation` guidance:**
+  - Update [SKILL.md](../../skills/work-system/SKILL.md),
+    [providers/local/record.md](../../skills/work-system/references/providers/local/record.md), and
+    [providers/github/record.md](../../skills/work-system/references/providers/github/record.md) so
+    `Continuation` records a provider-neutral `adopt` command (`python3 <skill-directory>/scripts/navigate.py adopt <workflow> <state> --record <path-or-url> [--substate <name>]`)
+    without hardcoding a single agent home or old `--conversation` ID, and fresh threads continuing
+    an existing effort run `adopt` instead of `start`.
+- **T3 Code shared-thread state (`sessions.py` and `compaction.py`):**
+  - Prioritize `T3CODE_THREAD_ID` ahead of `CODEX_THREAD_ID`, `CLAUDE_CODE_SESSION_ID`, and
+    `ANTIGRAVITY_CONVERSATION_ID` in `sessions.conversation_id()` and `sessions.location()`.
+  - When `T3CODE_THREAD_ID` is set (and `WORK_SYSTEM_STATE_DIR` is unset), store state in the shared
+    XDG state directory (`${XDG_STATE_HOME:-~/.local/state}/work-system/state/`) so switching
+    providers within the same T3 Code thread automatically shares active workflow state, substates,
+    work-record links, and session commit lists.
+  - Keep standalone Codex, Claude Code, and Gemini sessions isolated in their existing application
+    homes (`~/.codex`, `~/.claude`, `~/.gemini`) when `T3CODE_THREAD_ID` is unset.
+  - Update [compaction.py](../../skills/work-system/scripts/compaction.py) so `recover()` preserves
+    `T3CODE_THREAD_ID` and recovers from the shared T3 Code state when compaction fires inside a
+    T3 Code thread, while preserving standalone `session_id` recovery outside T3 Code.
+  - Strip ambient conversation env vars (`T3CODE_THREAD_ID`, `CODEX_THREAD_ID`,
+    `CLAUDE_CODE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, `ANTIGRAVITY_AGENT`) in
+    [evals/fixtures.py](../../evals/fixtures.py) and affected unit test environments so tests and
+    evals running inside T3 Code remain isolated from the host thread.
+  - Update [compaction-hooks.md](../../skills/work-system/references/compaction-hooks.md) and
+    [deployment.md](../../docs/deployment.md) to document T3 Code shared-thread state.
+
+### Testing and verification
+
+- Unit tests in `tests/test_work_system_sessions.py`, `tests/test_work_system_compaction.py`, and
+  `tests/test_work_system.py` verifying:
+  - `navigate.py adopt` for mid-workflow state, substate (`wayfinding` and GitHub `pr-watch`),
+    local path and URL `--record`, missing-file rejection, durable `--record` requirement, invalid
+    workflow/state/substate rejection, and active-workflow / damaged-state protection.
+  - `T3CODE_THREAD_ID` precedence and shared XDG state across simulated Codex, Claude Code, and
+    Antigravity switches in the same T3 Code thread, plus `compaction.py` recovery under
+    `T3CODE_THREAD_ID`.
+- Live behavioral eval [cross-thread-novel-work-adopt.json](../../evals/cases/cross-thread-novel-work-adopt.json)
+  verifying that a fresh thread asked to finish an effort from `.work/<effort>/status.md` adopts
+  directly into `validation` with its work record, validates, delivers, and completes cleanly
+  without restarting in `planning`.
+- Validate with `ruff`, `mypy`, `scripts/sync_navigators.py --check`, `python -m evals validate`,
+  unit tests, live cross-family eval run, and 4-axis Codex reviews.

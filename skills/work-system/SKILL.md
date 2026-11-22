@@ -68,7 +68,10 @@ python3 <skill-directory>/scripts/navigate.py resume
 
 The navigator identifies the project record and restores this conversation's saved workflow state.
 Read its project guidance and linked records before continuing when present. If there is no active
-workflow, route the prompt. Named-location resume loads guidance without changing the saved state.
+workflow, check whether I am continuing an existing effort from a work record (such as
+`.work/<effort>/status.md` or a GitHub issue); if so, read that record and pick up directly at its
+recorded state with `adopt` instead of starting over. Otherwise route the prompt. Named-location
+resume loads guidance without changing the saved state.
 
 For automatic recovery, see [compaction hooks](references/compaction-hooks.md).
 
@@ -86,6 +89,7 @@ Run the script with Python and the path relative to this `SKILL.md`:
 
 ```text
 python3 <skill-directory>/scripts/navigate.py start <workflow>
+python3 <skill-directory>/scripts/navigate.py adopt <workflow> <state> --record <path-or-url> [--substate <name>]
 python3 <skill-directory>/scripts/navigate.py resume <workflow> <state>
 python3 <skill-directory>/scripts/navigate.py move <workflow> <state> <destination>
 python3 <skill-directory>/scripts/navigate.py project
@@ -96,8 +100,11 @@ python3 <skill-directory>/scripts/navigate.py project
 Use `question`, `tweak`, `fix`, `retrospective`, or `novel-work` as standard workflows. Use
 `subagent-implementation` only under the spawned-implementation-subagent rule.
 
-Enter a workflow with `start`. After finding or creating its work record, link it with
-`start <workflow> --record <path-or-url>`. Workflow state is saved separately for each conversation. Use `cancel` when the workflow is cancelled.
+Enter a new workflow with `start`. After finding or creating its work record, link it with
+`start <workflow> --record <path-or-url>`. To pick up an existing effort mid-workflow in a new
+thread or another agent, use `adopt <workflow> <state> --record <path-or-url>` (adding
+`--substate <name>` when a substate is active). Workflow state is saved separately for each
+conversation. Use `cancel` when the workflow is cancelled.
 The navigator uses the application's conversation ID. If it is unavailable, supply
 `--conversation <id>`; displayed continuation commands keep that argument. The navigator returns
 the active state and the procedures related to it:
@@ -138,10 +145,11 @@ remove its saved workflow state.
 
 ## Track state
 
-The navigator stores the saved workflow state under
-`<application home>/work-system/state/`. The [hook setup](references/compaction-hooks.md)
-identifies each application's home and conversation ID. Keep the
-current question, accepted sources, findings, this task's uncommitted paths, and next action in
-the work record when one is required, or in conversation otherwise. Follow the work-record
-guidance returned by the navigator. Update its resume command, agreed decisions, checks that
-need rerunning, and next step. Link sources instead of copying them.
+The navigator stores standalone conversation state under `<application home>/work-system/state/`,
+and T3 Code thread state in `${XDG_STATE_HOME:-~/.local/state}/work-system/state/` so switching
+providers inside one T3 Code thread shares workflow state automatically. The
+[hook setup](references/compaction-hooks.md) identifies each application's home and conversation
+ID. Keep the current question, accepted sources, findings, this task's uncommitted paths, and next
+action in the work record when one is required, or in conversation otherwise. Follow the
+work-record guidance returned by the navigator. Update its continuation pickup command, agreed
+decisions, checks that need rerunning, and next step. Link sources instead of copying them.

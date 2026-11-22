@@ -123,6 +123,55 @@ class CompactionRecoveryTests(unittest.TestCase):
         self.assertEqual(path.read_text(), "{broken")
         self.assertFalse((self.project / "status.md").exists())
 
+    def test_t3code_thread_restores_shared_state_across_provider_session_ids(
+        self,
+    ) -> None:
+        xdg_state = self.directory / "xdg-state"
+        record = self.project / "shared-status.md"
+        record.write_text("Shared T3 effort.\n")
+        self.environment.update(
+            XDG_STATE_HOME=str(xdg_state),
+            T3CODE_THREAD_ID="t3-shared-compact",
+            CODEX_HOME=str(self.home),
+            CODEX_THREAD_ID="codex-session-1",
+        )
+        started = self.command(
+            "navigate.py", "start", "novel-work", "--record", str(record)
+        )
+        self.assertEqual(started.returncode, 0, started.stderr)
+        entered = self.command("navigate.py", "substate", "enter", "wayfinding")
+        self.assertEqual(entered.returncode, 0, entered.stderr)
+
+        output = self.recover("codex", "codex-session-1")
+        context = output["hookSpecificOutput"]
+        assert isinstance(context, dict)
+        text = str(context["additionalContext"])
+        self.assertIn(str(record), text)
+        self.assertIn("wayfinding", text)
+
+    def test_recovery_preserves_work_system_state_dir_override(self) -> None:
+        for t3_thread in (None, "t3-override-thread"):
+            with self.subTest(t3_thread=t3_thread):
+                state_dir = self.directory / f"override-{t3_thread or 'standalone'}"
+                record = self.project / f"override-{t3_thread or 'standalone'}.md"
+                record.write_text("Override state effort.\n")
+                self.environment.pop("T3CODE_THREAD_ID", None)
+                self.environment.update(
+                    WORK_SYSTEM_STATE_DIR=str(state_dir),
+                    CODEX_HOME=str(self.home),
+                    CODEX_THREAD_ID="codex-override-1",
+                )
+                if t3_thread is not None:
+                    self.environment["T3CODE_THREAD_ID"] = t3_thread
+                started = self.command(
+                    "navigate.py", "start", "novel-work", "--record", str(record)
+                )
+                self.assertEqual(started.returncode, 0, started.stderr)
+                output = self.recover("codex", "codex-override-1")
+                context = output["hookSpecificOutput"]
+                assert isinstance(context, dict)
+                self.assertIn(str(record), str(context["additionalContext"]))
+
     def test_configuring_hooks_preserves_other_settings_and_is_idempotent(self) -> None:
         for application, filename in (
             ("codex", "hooks.json"),

@@ -62,12 +62,26 @@ class SkillPackagingTests(unittest.TestCase):
                     any(path.is_symlink() for path in installed.rglob("*"))
                 )
                 navigator = installed / "scripts" / "navigate.py"
+                clean_env = {
+                    key: value
+                    for key, value in os.environ.items()
+                    if key
+                    not in {
+                        "T3CODE_THREAD_ID",
+                        "CODEX_THREAD_ID",
+                        "CLAUDE_CODE_SESSION_ID",
+                        "ANTIGRAVITY_CONVERSATION_ID",
+                        "ANTIGRAVITY_AGENT",
+                        "WORK_SYSTEM_STATE_DIR",
+                        "XDG_STATE_HOME",
+                    }
+                }
                 for arguments in [("--help",), *commands]:
                     result = subprocess.run(
                         [sys.executable, "-I", str(navigator), *arguments],
                         cwd=root,
                         env={
-                            **os.environ,
+                            **clean_env,
                             "CODEX_HOME": str(root / "codex-home"),
                             "CODEX_THREAD_ID": str(uuid.uuid4()),
                         },

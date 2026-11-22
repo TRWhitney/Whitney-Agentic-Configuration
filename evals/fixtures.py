@@ -184,8 +184,20 @@ class Workspace:
     def environment(self) -> dict[str, str]:
         account_home = self.home.parent / "account"
         account_home.mkdir(exist_ok=True)
+        base_env = {
+            key: value
+            for key, value in os.environ.items()
+            if key
+            not in {
+                "T3CODE_THREAD_ID",
+                "CODEX_THREAD_ID",
+                "CLAUDE_CODE_SESSION_ID",
+                "ANTIGRAVITY_CONVERSATION_ID",
+                "ANTIGRAVITY_AGENT",
+            }
+        }
         return {
-            **os.environ,
+            **base_env,
             "HOME": str(account_home),
             "USERPROFILE": str(account_home),
             "CODEX_HOME": str(self.home),

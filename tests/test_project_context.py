@@ -23,8 +23,22 @@ class ProjectContextTests(unittest.TestCase):
         self.root.mkdir()
         self.cwd = self.root
         self.home = self.directory / "agent-home"
+        clean_env = {
+            key: value
+            for key, value in os.environ.items()
+            if key
+            not in {
+                "T3CODE_THREAD_ID",
+                "CODEX_THREAD_ID",
+                "CLAUDE_CODE_SESSION_ID",
+                "ANTIGRAVITY_CONVERSATION_ID",
+                "ANTIGRAVITY_AGENT",
+                "WORK_SYSTEM_STATE_DIR",
+                "XDG_STATE_HOME",
+            }
+        }
         self.environment = {
-            **os.environ,
+            **clean_env,
             "CODEX_HOME": str(self.home),
             "CODEX_THREAD_ID": "project-context",
         }

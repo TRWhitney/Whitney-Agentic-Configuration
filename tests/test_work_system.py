@@ -627,17 +627,35 @@ class NavigatorTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.inspection_root = Path(temporary.name)
 
+    def _isolated_env(self, **extra: str) -> dict[str, str]:
+        return {
+            **{
+                k: v
+                for k, v in os.environ.items()
+                if k
+                not in {
+                    "T3CODE_THREAD_ID",
+                    "CODEX_THREAD_ID",
+                    "CLAUDE_CODE_SESSION_ID",
+                    "ANTIGRAVITY_CONVERSATION_ID",
+                    "ANTIGRAVITY_AGENT",
+                    "WORK_SYSTEM_STATE_DIR",
+                    "XDG_STATE_HOME",
+                }
+            },
+            **extra,
+        }
+
     def run_navigator(
         self, *arguments: str, expected_returncode: int = 0, cwd: Path | None = None
     ) -> subprocess.CompletedProcess[str]:
         result = subprocess.run(
             [sys.executable, str(NAVIGATOR_PATH), *arguments],
             cwd=cwd or self.inspection_root,
-            env={
-                **os.environ,
-                "CODEX_HOME": str(self.inspection_root / "codex-home"),
-                "CODEX_THREAD_ID": str(uuid.uuid4()),
-            },
+            env=self._isolated_env(
+                CODEX_HOME=str(self.inspection_root / "codex-home"),
+                CODEX_THREAD_ID=str(uuid.uuid4()),
+            ),
             check=False,
             capture_output=True,
             text=True,
@@ -857,11 +875,10 @@ class NavigatorTests(unittest.TestCase):
                         *args,
                     ],
                     cwd=cwd,
-                    env={
-                        **os.environ,
-                        "CODEX_HOME": str(cwd / "codex-home"),
-                        "CODEX_THREAD_ID": str(uuid.uuid4()),
-                    },
+                    env=self._isolated_env(
+                        CODEX_HOME=str(cwd / "codex-home"),
+                        CODEX_THREAD_ID=str(uuid.uuid4()),
+                    ),
                     capture_output=True,
                     text=True,
                     check=False,
@@ -1104,11 +1121,10 @@ class NavigatorTests(unittest.TestCase):
                 result = subprocess.run(
                     [sys.executable, str(navigator), *args],
                     cwd=self.inspection_root,
-                    env={
-                        **os.environ,
-                        "CODEX_HOME": str(self.inspection_root / "codex-home"),
-                        "CODEX_THREAD_ID": str(uuid.uuid4()),
-                    },
+                    env=self._isolated_env(
+                        CODEX_HOME=str(self.inspection_root / "codex-home"),
+                        CODEX_THREAD_ID=str(uuid.uuid4()),
+                    ),
                     check=False,
                     capture_output=True,
                     text=True,
@@ -1311,11 +1327,10 @@ class NavigatorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             cwd = Path(directory)
             conv = str(uuid.uuid4())
-            env = {
-                **os.environ,
-                "CODEX_HOME": str(self.inspection_root / "codex-home"),
-                "WORK_SYSTEM_SETTINGS": str(cwd / "user-settings.json"),
-            }
+            env = self._isolated_env(
+                CODEX_HOME=str(self.inspection_root / "codex-home"),
+                WORK_SYSTEM_SETTINGS=str(cwd / "user-settings.json"),
+            )
 
             def run_in(
                 *args: str, expected_returncode: int = 0
@@ -1379,12 +1394,11 @@ class NavigatorTests(unittest.TestCase):
                 json.dumps({"tracker": "github", "repository": "owner/repo"}),
                 encoding="utf-8",
             )
-            env = {
-                **os.environ,
-                "CODEX_HOME": str(self.inspection_root / "codex-home"),
-                "CODEX_THREAD_ID": str(uuid.uuid4()),
-                "WORK_SYSTEM_SETTINGS": str(user_settings),
-            }
+            env = self._isolated_env(
+                CODEX_HOME=str(self.inspection_root / "codex-home"),
+                CODEX_THREAD_ID=str(uuid.uuid4()),
+                WORK_SYSTEM_SETTINGS=str(user_settings),
+            )
 
             def resume_delivery(
                 expected_returncode: int = 0,
