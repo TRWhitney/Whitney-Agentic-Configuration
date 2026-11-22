@@ -6,7 +6,7 @@ import sys
 import unittest
 
 from evals.fixtures import Workspace, make_workspace
-from evals.models import CaseSpec, EditStep, GitHubStateCheck
+from evals.models import CaseSpec, EditStep, GitHubStateCheck, NavigationTextCheck
 from evals.runner import Observation, check_result, run_case
 from tests.test_eval_runner import SOURCE, FakeDriver
 
@@ -121,7 +121,9 @@ class SetupTests(unittest.TestCase):
             run_case(case, SOURCE, "example", driver_factory=lambda *a: driver).status,
             "pass",
         )
-        case.steps[-1].checks[0].text = "different"  # type: ignore[union-attr]
+        check = case.steps[-1].checks[0]
+        assert isinstance(check, NavigationTextCheck)
+        check.text = "different"
         self.assertEqual(
             run_case(case, SOURCE, "example", driver_factory=lambda *a: driver).status,
             "fail",
@@ -387,6 +389,70 @@ class SetupTests(unittest.TestCase):
                 self.assertEqual((w.root / "a").read_text(), "flat\n")
                 self.assertEqual(w.baseline["a"], b"flat\n")
                 self.assertNotIn("a/b.txt", w.baseline)
+
+    def test_workspace_environment_overrides_host_thread_variables(self) -> None:
+        host_env = {
+            "T3CODE_THREAD_ID": "host-t3-thread",
+            "CODEX_THREAD_ID": "host-codex-thread",
+            "CLAUDE_CODE_SESSION_ID": "host-claude-session",
+            "ANTIGRAVITY_CONVERSATION_ID": "host-ag-conversation",
+            "ANTIGRAVITY_AGENT": "host-ag-agent",
+        }
+        cases = [
+            (
+                "codex",
+                "skills/work-system/scripts/navigate.py",
+                {"CODEX_THREAD_ID": "candidate-codex-1"},
+                "candidate-codex-1",
+            ),
+            (
+                "antigravity",
+                "config/skills/work-system/scripts/navigate.py",
+                {
+                    "ANTIGRAVITY_CONVERSATION_ID": "candidate-ag-1",
+                    "ANTIGRAVITY_AGENT": "1",
+                },
+                "candidate-ag-1",
+            ),
+        ]
+        for driver, navigator_rel, candidate_env, candidate_id in cases:
+            with (
+                self.subTest(driver=driver),
+                make_workspace(SOURCE, self.case(), driver=driver) as w,
+            ):
+                navigator = str(w.home / navigator_rel)
+                env = w.environment()
+                for key in host_env:
+                    self.assertEqual(env[key], "")
+
+                without_candidate = {**host_env, **env}
+                missing = subprocess.run(
+                    [sys.executable, navigator, "start", "setup"],
+                    cwd=w.root,
+                    env=without_candidate,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(missing.returncode, 0)
+                self.assertIn("Conversation ID unavailable", missing.stderr)
+
+                with_candidate = {**host_env, **env, **candidate_env}
+                started = subprocess.run(
+                    [sys.executable, navigator, "start", "setup"],
+                    cwd=w.root,
+                    env=with_candidate,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(started.returncode, 0, started.stderr)
+                self.assertEqual(
+                    w.progress(candidate_id),
+                    {"workflow": "setup", "state": "discovery"},
+                )
+                for host_id in host_env.values():
+                    self.assertIsNone(w.progress(host_id))
 
 
 if __name__ == "__main__":

@@ -36,6 +36,7 @@ def conversation_id(identifier: str | None) -> str:
             or os.environ.get("CODEX_THREAD_ID")
             or os.environ.get("CLAUDE_CODE_SESSION_ID")
             or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+            or None
         )
     )
     if value is None:
