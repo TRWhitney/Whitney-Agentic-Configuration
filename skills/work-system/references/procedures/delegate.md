@@ -22,7 +22,9 @@ unrelated history and unresolved reasoning. Do not delegate until its result, pe
 writable paths are clear.
 
 Include the exact navigator command that starts `subagent-implementation`. That command
-establishes the workflow context for the assignment.
+establishes the workflow context for the assignment. When the navigator supplies an
+`Agent routing (delegate)` section, follow its pinned profiles, exact-model dispatch rules, and
+usage-limit fallback warnings.
 
 For behavior-changing work, delegate only after its focused test has failed for the expected
 reason. The subagent implements the assigned behavior; it does not choose or prove the failing

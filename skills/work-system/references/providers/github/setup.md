@@ -13,9 +13,11 @@ Add `project_url` when I select a Projects board and check access to that board.
 
 Optional merge policy (`"merge_policy"`): set `"manual"` (default; leave merging to me unless I
 explicitly instruct merging) or `"when-ready"` (merge once readiness holds on the exact current
-head SHA). Set a cross-agent user default in `${XDG_CONFIG_HOME:-~/.config}/work-system/settings.json`
-(or override its path with `WORK_SYSTEM_SETTINGS`), and override per repository in
-`.git/work-system.json`. Explicit instructions for a PR always take precedence.
+head SHA). Set a cross-agent user default or a repo-keyed override in
+`${XDG_CONFIG_HOME:-~/.config}/work-system/settings.json` (or `WORK_SYSTEM_SETTINGS`) via
+`navigate.py settings set-merge-policy <manual|when-ready> [--repo]`. Legacy local checkout
+overrides in `.git/work-system.json` are still honored. Explicit instructions for a PR always take
+precedence.
 
 If repository tracking records remain, complete the conversion below, even if GitHub is already
 selected.

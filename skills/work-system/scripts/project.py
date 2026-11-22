@@ -1,17 +1,16 @@
 from __future__ import annotations
 
-import json
-import os
 import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 import navigation as core
+import settings as user_settings
 
 PROVIDERS_ROOT = core.REFERENCES_ROOT / "providers"
-MERGE_POLICIES: frozenset[str] = frozenset({"manual", "when-ready"})
-DEFAULT_MERGE_POLICY = "manual"
+MERGE_POLICIES: frozenset[str] = user_settings.MERGE_POLICIES
+DEFAULT_MERGE_POLICY = user_settings.DEFAULT_MERGE_POLICY
 
 
 def non_git_root() -> Path:
@@ -41,13 +40,6 @@ def settings_path() -> Path:
     return Path(result.stdout.strip()) / "work-system.json"
 
 
-def read_json(path: Path) -> dict[str, object]:
-    try:
-        return core.mapping(json.loads(path.read_text(encoding="utf-8")), str(path))
-    except (OSError, json.JSONDecodeError) as error:
-        raise core.NavigationError(f"Cannot read {path}: {error}") from error
-
-
 def project_root() -> Path:
     try:
         result = subprocess.run(
@@ -69,43 +61,12 @@ def project_record() -> Path:
 
 
 def user_settings_path() -> Path:
-    explicit = os.environ.get("WORK_SYSTEM_SETTINGS")
-    if explicit:
-        return Path(explicit).expanduser().resolve()
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    base = (
-        Path(xdg).expanduser().resolve() if xdg else Path.home().resolve() / ".config"
-    )
-    return base / "work-system" / "settings.json"
-
-
-def _parse_merge_policy(settings: dict[str, object], source: Path) -> str | None:
-    if "merge_policy" not in settings:
-        return None
-    value = settings["merge_policy"]
-    if not isinstance(value, str) or value not in MERGE_POLICIES:
-        raise core.NavigationError(
-            f"Invalid merge_policy {value!r} in {source}; "
-            "expected 'manual' or 'when-ready'."
-        )
-    return value
+    return user_settings.user_settings_path()
 
 
 def merge_policy(project_settings: Path) -> tuple[str, str]:
-    policy = DEFAULT_MERGE_POLICY
-    source = "default"
-    user_path = user_settings_path()
-    if user_path.exists():
-        configured = _parse_merge_policy(read_json(user_path), user_path)
-        if configured is not None:
-            policy = configured
-            source = f"user settings: {user_path}"
-    if project_settings.exists():
-        configured = _parse_merge_policy(read_json(project_settings), project_settings)
-        if configured is not None:
-            policy = configured
-            source = f"project settings: {project_settings}"
-    return policy, source
+    effective = user_settings.load_effective(project_settings)
+    return effective.merge_policy, effective.merge_policy_source
 
 
 @dataclass(frozen=True)
@@ -173,17 +134,21 @@ def load_named(name: str) -> Provider:
     directory = PROVIDERS_ROOT / name
     if not (directory / "provider.json").is_file():
         raise core.NavigationError(f"Provider {name} is not installed.")
-    return Provider(directory, read_json(directory / "provider.json"))
+    return Provider(
+        directory, user_settings.read_json_object(directory / "provider.json")
+    )
 
 
-def selected() -> tuple[Provider, Path]:
+def selected() -> tuple[Provider, Path, dict[str, object]]:
     path = settings_path()
-    settings = read_json(path) if path.exists() else {"tracker": "local"}
-    provider = load_named(core.text(settings.get("tracker"), "project tracker"))
+    settings_map: dict[str, object] = (
+        user_settings.read_json_object(path) if path.exists() else {"tracker": "local"}
+    )
+    provider = load_named(core.text(settings_map.get("tracker"), "project tracker"))
     for key in core.names(
         provider.manifest.get("required-settings", []), "required settings"
     ):
-        value = settings.get(key)
+        value = settings_map.get(key)
         if not isinstance(value, str) or not value.strip():
             raise core.NavigationError(f"Missing project setting {key} in {path}.")
-    return provider, path
+    return provider, path, settings_map

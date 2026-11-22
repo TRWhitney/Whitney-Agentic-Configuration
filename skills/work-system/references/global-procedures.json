@@ -29,6 +29,13 @@
       "implementation"
     ]
   },
+  "settings": {
+    "status": "triggered",
+    "cue": "My request explicitly asks to view or change work-system settings (such as merge policy or agent/model routing), not application or repository configuration.",
+    "exclude-workflows": [
+      "subagent-implementation"
+    ]
+  },
   "tracking": {
     "status": "triggered",
     "cue": "My request explicitly sets or changes this repository's tracker.",

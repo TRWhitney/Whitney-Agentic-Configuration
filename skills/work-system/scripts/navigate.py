@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import navigation as core
 import project
 import sessions
+import settings as user_settings
 
 
 def nav_command(*arguments: str) -> str:
@@ -37,7 +38,7 @@ def bind_commands(output: str, conversation: str | None) -> str:
             len(parts) > 2
             and parts[1]
             in {str(Path(__file__).resolve()), str(Path(core.__file__).resolve())}
-            and parts[2] != "provider"
+            and parts[2] not in {"provider", "settings"}
             and "--conversation" not in parts
         ):
             value += " --conversation " + shlex.quote(conversation)
@@ -67,26 +68,12 @@ def substate_for(
     raise core.NavigationError(f"Substate {name} is unavailable in {state}.")
 
 
-def render_merge_policy(settings: Path) -> str:
-    policy, source = project.merge_policy(settings)
-    if policy == "when-ready":
-        detail = (
-            "merge once readiness holds on the exact current head SHA; "
-            "explicit instructions in this conversation still override."
-        )
-    else:
-        detail = (
-            "leave merging to me unless I explicitly instruct you to merge this PR."
-        )
-    return f"Merge policy: `{policy}` ({source}; {detail})"
-
-
 def render_substate(
     provider: project.Provider,
     workflow: dict[str, object],
     state: str,
     name: str,
-    settings: Path,
+    effective: user_settings.EffectiveSettings,
 ) -> str:
     access = substate_for(workflow, state, name)
     sections = [
@@ -94,7 +81,7 @@ def render_substate(
         or core.read_markdown(core.REFERENCES_ROOT / "substates" / f"{name}.md", name)
     ]
     if name == "pr-watch":
-        sections.append(render_merge_policy(settings))
+        sections.append(user_settings.render_merge_policy(effective))
     related = core.render_related_procedures(
         core.text(workflow["name"], "workflow"),
         state,
@@ -191,6 +178,7 @@ def render_project_context() -> str:
 def render_state(
     provider: project.Provider,
     settings: Path,
+    project_data: dict[str, object] | None,
     name: str,
     workflow: dict[str, object],
     state_name: str,
@@ -201,11 +189,15 @@ def render_state(
 ) -> str:
     state = core.state_for(workflow, state_name)
     procedures = core.procedures_for(workflow, state_name)
+    effective = user_settings.load_effective(settings, project_data=project_data)
     sections = [
         core.read_markdown(core.STATES_ROOT / f"{state_name}.md", state_name),
         render_project_context(),
-        "## Procedures",
     ]
+    primary_routing = user_settings.render_primary_routing(effective, name)
+    if primary_routing is not None:
+        sections.append(primary_routing)
+    sections.append("## Procedures")
     for procedure in procedures:
         sections.append(f"- `{procedure.name}` ({procedure.status}): {procedure.cue}")
         if procedure.status != "required":
@@ -222,7 +214,12 @@ def render_state(
         for item in required:
             sections.append(procedure_guidance(provider, item.name))
             if item.name == "publish":
-                sections.append(render_merge_policy(settings))
+                sections.append(user_settings.render_merge_policy(effective))
+            subagent_routing = user_settings.render_subagent_routing(
+                effective, item.name
+            )
+            if subagent_routing is not None:
+                sections.append(subagent_routing)
             formats = core.render_formats(name, state_name, item.formats, item.name)
             if formats:
                 sections.append(formats)
@@ -246,7 +243,11 @@ def render_state(
         if session.substate:
             sections.append(
                 render_substate(
-                    provider, workflow, state_name, session.substate, settings
+                    provider,
+                    workflow,
+                    state_name,
+                    session.substate,
+                    effective,
                 )
             )
     resume = (
@@ -270,15 +271,26 @@ def render_procedure(
     state: str,
     name: str,
     settings: Path,
+    project_data: dict[str, object] | None,
 ) -> str:
     workflow_name = core.text(workflow["name"], "workflow name")
     access = core.procedure_for(workflow, state, name)
+    effective = user_settings.load_effective(settings, project_data=project_data)
     sections = [
         f"Procedure status: {access.status}",
         procedure_guidance(provider, name),
     ]
     if name == "publish":
-        sections.append(render_merge_policy(settings))
+        sections.append(user_settings.render_merge_policy(effective))
+    subagent_routing = user_settings.render_subagent_routing(effective, name)
+    if subagent_routing is not None:
+        sections.append(subagent_routing)
+    if name == "settings":
+        sections.append(user_settings.render_settings_summary(effective))
+        sections.append(
+            f"Inspect or update settings with `{nav_command('settings', 'show')}` "
+            f"(or `{nav_command('settings')} <subcommand> ...`)."
+        )
     related = core.render_related_procedures(
         workflow_name, state, core.procedures_for(workflow, state), access
     )
@@ -330,10 +342,52 @@ def build_parser() -> argparse.ArgumentParser:
         "reply",
         "commit",
         "project",
+        "settings",
     ):
         item = commands.add_parser(name)
-        item.add_argument("--conversation")
-        if name == "commit":
+        if name != "settings":
+            item.add_argument("--conversation")
+        if name == "settings":
+            actions = item.add_subparsers(dest="action", required=True)
+            show_cmd = actions.add_parser("show")
+            show_cmd.add_argument("--repo-key")
+
+            def add_scope_flags(sub: argparse.ArgumentParser) -> None:
+                sub.add_argument("--repo", action="store_true")
+                sub.add_argument("--repo-key")
+
+            mp = actions.add_parser("set-merge-policy")
+            mp.add_argument("policy")
+            add_scope_flags(mp)
+
+            sp = actions.add_parser("set-profile")
+            sp.add_argument("slug")
+            sp.add_argument("--provider", required=True)
+            sp.add_argument("--model", required=True)
+            sp.add_argument("--option", action="append", default=[])
+            add_scope_flags(sp)
+
+            rp = actions.add_parser("remove-profile")
+            rp.add_argument("slug")
+            add_scope_flags(rp)
+
+            sr = actions.add_parser("set-route")
+            sr.add_argument("slot")
+            sr.add_argument("profiles", nargs="+")
+            add_scope_flags(sr)
+
+            pm = actions.add_parser("set-primary-mode")
+            pm.add_argument("mode")
+            add_scope_flags(pm)
+
+            rcf = actions.add_parser("set-review-cross-family")
+            rcf.add_argument("enabled", choices=("true", "false"))
+            add_scope_flags(rcf)
+
+            unset_cmd = actions.add_parser("unset")
+            unset_cmd.add_argument("key")
+            add_scope_flags(unset_cmd)
+        elif name == "commit":
             actions = item.add_subparsers(dest="action", required=True)
             add = actions.add_parser("add")
             add.add_argument("revision")
@@ -413,6 +467,74 @@ def commit_hash(revision: str) -> str:
     )
 
 
+def run_settings(args: argparse.Namespace) -> str:
+    detected_key = user_settings.repository_key()
+    explicit_key: str | None = args.repo_key
+    if explicit_key is not None and not explicit_key.strip():
+        raise core.NavigationError("Repository key cannot be blank.")
+    repo_key = explicit_key.strip() if explicit_key is not None else detected_key
+    is_foreign = explicit_key is not None and repo_key != detected_key
+    action = args.action
+    if action == "show":
+        legacy_path = None if is_foreign else project.settings_path()
+        effective = user_settings.load_effective(legacy_path, repo_key=repo_key)
+        return user_settings.render_settings_summary(effective)
+
+    use_repo = bool(args.repo or explicit_key is not None)
+    if action == "set-merge-policy":
+        updated_path = user_settings.set_merge_policy(
+            args.policy, repo=use_repo, repo_key=repo_key
+        )
+    elif action == "set-profile":
+        options = dict(
+            user_settings.parse_option_assignment(item) for item in args.option
+        )
+        updated_path = user_settings.set_profile(
+            args.slug,
+            provider=args.provider,
+            model=args.model,
+            options=options,
+            repo=use_repo,
+            repo_key=repo_key,
+        )
+    elif action == "remove-profile":
+        updated_path = user_settings.remove_profile(
+            args.slug, repo=use_repo, repo_key=repo_key
+        )
+    elif action == "set-route":
+        updated_path = user_settings.set_route(
+            args.slot, args.profiles, repo=use_repo, repo_key=repo_key
+        )
+    elif action == "set-primary-mode":
+        updated_path = user_settings.set_primary_mode(
+            args.mode, repo=use_repo, repo_key=repo_key
+        )
+    elif action == "set-review-cross-family":
+        updated_path = user_settings.set_review_cross_family(
+            args.enabled == "true", repo=use_repo, repo_key=repo_key
+        )
+    else:
+        updated_path = user_settings.unset_setting(
+            args.key, repo=use_repo, repo_key=repo_key
+        )
+
+    warning: str | None = None
+    if is_foreign:
+        effective = user_settings.load_effective(None, repo_key=repo_key)
+    else:
+        try:
+            legacy_path = project.settings_path()
+            effective = user_settings.load_effective(legacy_path, repo_key=repo_key)
+        except core.NavigationError as error:
+            effective = user_settings.load_effective(None, repo_key=repo_key)
+            warning = f"Warning: could not read legacy project settings ({error})."
+    scope = f"repository override ({repo_key})" if use_repo else "user defaults"
+    header = f"Updated {scope} in `{updated_path}`."
+    if warning is not None:
+        header += f"\n{warning}"
+    return f"{header}\n\n" + user_settings.render_settings_summary(effective)
+
+
 def run(arguments: list[str]) -> str:
     if arguments and arguments[0] == "provider":
         command = argparse.ArgumentParser(
@@ -433,6 +555,8 @@ def run(arguments: list[str]) -> str:
     args = build_parser().parse_args(arguments)
     if args.command == "project":
         return render_project_context()
+    if args.command == "settings":
+        return run_settings(args)
     if args.command == "commit":
         repository = str(Path(git_value("rev-parse", "--git-common-dir")).resolve())
         with sessions.locked_store(args.conversation) as store:
@@ -447,13 +571,14 @@ def run(arguments: list[str]) -> str:
             return "Commits made in this session for this repository:\n" + (
                 "\n".join(commits) if commits else "None."
             )
-    provider, settings = project.selected()
+    provider, settings, project_data = project.selected()
     if args.command == "resume" and bool(args.workflow) != bool(args.state):
         raise core.NavigationError("Supply both workflow and state, or neither.")
     if args.command == "resume" and args.workflow:
         output = render_state(
             provider,
             settings,
+            project_data,
             args.workflow,
             provider.workflow(args.workflow),
             args.state,
@@ -466,7 +591,7 @@ def run(arguments: list[str]) -> str:
             args.conversation,
         )
     try:
-        return run_saved(args, provider, settings)
+        return run_saved(args, provider, settings, project_data)
     except sessions.ConversationIdError:
         raise
     except (core.NavigationError, OSError) as error:
@@ -478,7 +603,10 @@ def run(arguments: list[str]) -> str:
 
 
 def run_saved(
-    args: argparse.Namespace, provider: project.Provider, settings: Path
+    args: argparse.Namespace,
+    provider: project.Provider,
+    settings: Path,
+    project_data: dict[str, object] | None,
 ) -> str:
     left_substate: str | None = None
     with sessions.locked_store(args.conversation) as store:
@@ -534,7 +662,12 @@ def run_saved(
                 )
             if args.command == "procedure":
                 output = render_procedure(
-                    provider, workflow, args.state, args.procedure, settings
+                    provider,
+                    workflow,
+                    args.state,
+                    args.procedure,
+                    settings,
+                    project_data,
                 )
                 resume = (
                     nav_command("resume")
@@ -631,6 +764,7 @@ def run_saved(
         output = render_state(
             provider,
             settings,
+            project_data,
             session.workflow,
             workflow,
             session.state,

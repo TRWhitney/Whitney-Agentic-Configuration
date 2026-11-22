@@ -55,6 +55,7 @@ EXPECTED_PROCEDURES = {
     "research",
     "retrospective",
     "review",
+    "settings",
     "subagent-testing",
     "testing",
 }
@@ -210,16 +211,15 @@ class WorkSystemStructureTests(unittest.TestCase):
         self.assertTrue(NAVIGATOR_PATH.is_file())
 
     def test_navigator_uses_only_standard_library_manifest_loading(self) -> None:
-        tree = ast.parse(
-            (WORK_SYSTEM_ROOT / "scripts" / "project.py").read_text(encoding="utf-8")
-        )
         imports = {
             alias.name
-            for node in ast.walk(tree)
+            for name in ("project.py", "settings.py")
+            for node in ast.walk(
+                ast.parse((WORK_SYSTEM_ROOT / "scripts" / name).read_text("utf-8"))
+            )
             if isinstance(node, (ast.Import, ast.ImportFrom))
             for alias in node.names
         }
-
         self.assertIn("json", imports)
         self.assertNotIn("yaml", imports)
 
@@ -391,13 +391,14 @@ class WorkflowManifestTests(unittest.TestCase):
         workflows = load_workflows()
         self.assertEqual(
             set(resolved_procedures_for(workflows, "question", "discovery")),
-            {"code-investigation", "research", "performance"},
+            {"code-investigation", "research", "performance", "settings"},
         )
         self.assertEqual(
             set(resolved_procedures_for(workflows, "tweak", "discovery")),
             {
                 "code-investigation",
                 "research",
+                "settings",
                 "tracking",
                 "performance",
                 "investigate-recurrence",
@@ -409,6 +410,7 @@ class WorkflowManifestTests(unittest.TestCase):
                 "code-investigation",
                 "diagnose",
                 "research",
+                "settings",
                 "tracking",
                 "performance",
                 "investigate-recurrence",
@@ -428,6 +430,7 @@ class WorkflowManifestTests(unittest.TestCase):
             {
                 "code-investigation",
                 "architecture",
+                "settings",
                 "tracking",
                 "domain-modeling",
                 "interface-design",

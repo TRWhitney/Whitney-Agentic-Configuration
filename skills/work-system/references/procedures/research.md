@@ -23,7 +23,9 @@ the question. Do not delegate ordinary repository reading.
 
 - Use a fresh-context subagent when available for research across external sources, technology
   or standards comparisons, unfamiliar topics, conflicting claims, or experiments that benefit
-  from an independent investigator. If this work was delegated to you, do it yourself; do not
+  from an independent investigator. When the navigator supplies an `Agent routing (research)`
+  section, follow its pinned profiles, exact-model dispatch rules, and usage-limit fallback
+  warnings. If this work was delegated to you, do it yourself; do not
   delegate again. Do not delegate basic orientation or reading a few files. For larger
   investigations, read the sources that affect the decision yourself before delegating
   additional research.
