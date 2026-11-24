@@ -4,9 +4,11 @@ Search `.work/` with hidden files included before creating an effort. Reuse the 
 for the same work.
 
 An effort is the saved record for one novel-work goal. Store each effort under
-`.work/<effort-slug>/` and keep it as an uncommitted continuation record while the workflow is
-active. Commit the current effort record and its supporting documentation with the completed
-outcome during delivery.
+`.work/<effort-slug>/`. During single-thread work, keep it uncommitted while active and commit the
+effort record and its supporting documentation with the completed outcome during delivery. Before
+opening separate worktree threads for an effort's tickets, commit and merge the accepted plan
+(`status.md`, `spec.md`, `tickets/`) into the base branch (and push when new worktrees start from
+`origin`) so every worktree sees the tickets.
 
 ```text
 .work/<effort-slug>/
@@ -51,12 +53,19 @@ Use `status.md` as the compact continuation index:
 ```
 
 Omit empty optional sections. Link the map, decisions, specification, tickets, research, and
-prototypes instead of copying their detail. In `Continuation`, record a portable pickup command
+prototypes instead of copying their detail. Use `status.md` for effort-level summary and for
+`Continuation` during planning or whole-effort wrap-up: record a portable pickup command
 (`python3 <skill-directory>/scripts/navigate.py adopt novel-work <state> --record .work/<effort-slug>/status.md`,
 adding `--substate <name>` when a substate is active) without hardcoding a single agent's home
-path or an earlier thread's `--conversation` ID. Also record the next action, current branch,
-relevant commits, this task's uncommitted paths, and redacted verification results when
-continuation requires them.
+path or an earlier thread's `--conversation` ID, plus next action, branch, commits, uncommitted
+paths, and redacted verification results when needed.
+
+Store per-ticket `Continuation` (pickup command targeting `tickets/<NN>-<slug>.md`, branch, PR
+link when applicable, relevant prior commits, uncommitted paths, next action) and
+`Completion evidence` on each ticket file. When delivering an assigned ticket on a ticket branch
+or worktree, update only that ticket's file and leave `status.md` unchanged so parallel ticket
+branches do not conflict on `status.md`. Refresh `status.md` on the base branch when planning
+finishes, after a ticket branch merges, or when closing the effort.
 
 Keep the index current by replacing superseded state, blockers, next actions, and verification
 summaries. Do not append a chronological narration of implementation, validation, or review

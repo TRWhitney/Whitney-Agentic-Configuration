@@ -37,16 +37,21 @@ installing unused toolchains.
 4. **Testing and unified check loop:** Ensure a unit/integration test runner and a single fast
    check command exist so every change can run the full static and test suite consistently. Propose
    CI or pre-commit hook wiring separately when protected files such as `.github/` are involved.
-5. **Property-based and UI invariant testing (conditional):** Propose a language property-based
+5. **Worktree and parallel execution readiness:** Check whether a fresh Git worktree bootstraps
+   automatically (fast lockfile dependency install, handling of untracked local config such as
+   `.env` files, and a worktree creation setup script where supported) and whether tests, dev
+   servers, local databases, and temporary files use isolated or dynamic ports and paths so
+   concurrent worktrees running checks do not collide.
+6. **Property-based and UI invariant testing (conditional):** Propose a language property-based
    testing library (such as `hypothesis`, `fast-check`, or `proptest`) when the codebase has
    stateful logic, parsers, serializers, or general invariants. Propose UI property-based fuzzing
    (such as Bombadil) only for complex interactive web, desktop, or terminal UIs with async state
    or navigation races.
-6. **Runtime verification (conditional):** For user-facing apps, services, or CLIs, propose
+7. **Runtime verification (conditional):** For user-facing apps, services, or CLIs, propose
    operating instructions plus a **feature map** (what features exist, how users reach them, and
    what proves they work) and a reusable CLI or verification driver so agents can check real
    behavior directly.
-7. **Formal and state-machine verification (conditional):** Consider state-machine model checking
+8. **Formal and state-machine verification (conditional):** Consider state-machine model checking
    (such as TLA+), statechart visualization, or proof checking (such as Lean) only when
    concurrency, distributed protocols, complex state machines, or critical algorithmic invariants
    justify the overhead.

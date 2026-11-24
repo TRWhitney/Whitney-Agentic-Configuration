@@ -65,13 +65,20 @@ update the feature's combined research-and-planning issue. For an implementation
 
 ## Accepted sources
 
+## Continuation
+
+- Pickup command: `python3 <skill-directory>/scripts/navigate.py adopt novel-work implementation --record <ticket-issue-url>`
+
 ## Completion evidence
 ```
 
 Use the issue lifecycle described by the work store. Each ticket must fit one fresh context,
 connect the layers needed for one working result, and be independently demonstrable or
 verifiable. Use dependency order for numbering, but choose the next tickets by which
-dependencies are complete, not ticket numbers.
+dependencies are complete, not ticket numbers. Place shared types, schemas, or interfaces in an
+early foundation ticket when downstream tickets depend on them, and serialize tickets that heavily
+modify the same core area with `Blocked by`. Keep each ticket's live continuation notes (branch,
+PR, commits, next action) and completion evidence on its own sub-issue.
 
 Prefer tickets that each deliver a working result across all needed layers. For a mechanical
 change too large to keep tests passing in one ticket, split it into adding the new structure,

@@ -628,6 +628,12 @@ class WorkflowManifestTests(unittest.TestCase):
             "implementation",
         )
         self.assertEqual(
+            cast(dict[str, str], novel_delivery["transitions"])[
+                "assigned-ticket-delivered"
+            ],
+            "complete",
+        )
+        self.assertEqual(
             cast(dict[str, str], novel_delivery["transitions"])["effort-delivered"],
             "complete",
         )
@@ -1594,6 +1600,68 @@ class NavigatorTests(unittest.TestCase):
             with self.subTest(source=f"{workflow}.{state}"):
                 out = self.run_navigator("resume", workflow, state).stdout
                 self.assertIn(f"move {workflow} {state} setup.discovery", out)
+
+    def test_parallel_worktree_guidance_is_scoped_and_tracker_neutral(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            cwd = Path(directory)
+
+            planning_fmt = self.run_navigator(
+                "format", "novel-work", "planning", "planning-artifacts", cwd=cwd
+            ).stdout
+            self.assertIn("## Continuation", planning_fmt)
+            self.assertIn(
+                "adopt novel-work implementation --record "
+                ".work/<effort-slug>/tickets/<NN>-<slug>.md",
+                planning_fmt,
+            )
+
+            delivery = self.run_navigator(
+                "resume", "novel-work", "delivery", cwd=cwd
+            ).stdout
+            self.assertIn("assigned-ticket-delivered", delivery)
+            self.assertIn("## Sync with the base branch", delivery)
+            self.assertIn("--force-with-lease", delivery)
+
+            setup = self.run_navigator("start", "setup", cwd=cwd).stdout
+            self.assertIn("Worktree and parallel execution readiness", setup)
+
+            for workflow, state in (
+                ("question", "discovery"),
+                ("action", "discovery"),
+                ("tweak", "discovery"),
+                ("tweak", "implementation"),
+                ("novel-work", "implementation"),
+            ):
+                with self.subTest(non_delivery=(workflow, state)):
+                    out = self.run_navigator("resume", workflow, state, cwd=cwd).stdout
+                    self.assertNotIn("## Sync with the base branch", out)
+                    self.assertNotIn("assigned-ticket-delivered", out)
+                    self.assertNotIn("Worktree and parallel execution readiness", out)
+
+            (cwd / ".work").mkdir(exist_ok=True)
+            (cwd / ".work" / "project.json").write_text(
+                json.dumps({"tracker": "github", "repository": "owner/repo"}),
+                encoding="utf-8",
+            )
+            gh_fmt = self.run_navigator(
+                "format", "novel-work", "planning", "planning-artifacts", cwd=cwd
+            ).stdout
+            self.assertIn("## Continuation", gh_fmt)
+            self.assertIn(
+                "adopt novel-work implementation --record <ticket-issue-url>", gh_fmt
+            )
+            gh_tweak = self.run_navigator("start", "tweak", cwd=cwd).stdout
+            single_issue_section = gh_tweak.split(
+                "For a single-issue tweak or fix", maxsplit=1
+            )[1].split("For multi-ticket", maxsplit=1)[0]
+            for field in (
+                "branch",
+                "PR link",
+                "relevant prior commits",
+                "uncommitted paths",
+                "verification results needed to continue",
+            ):
+                self.assertIn(field, single_issue_section)
 
 
 if __name__ == "__main__":

@@ -26,6 +26,23 @@ Report the affected paths, exact blocker, and what must happen next. Keep delive
 a blocker remains. You can still commit other completed, verified work unless I asked you to
 pause committing. A change's age, author, or lack of relation to your task is not a blocker.
 
+## Sync with the base branch
+
+When delivering from a feature or worktree branch, fetch if a remote exists and check whether the
+base branch (local or remote) gained commits after this branch diverged.
+
+If the base branch moved ahead:
+
+- **Unpushed branch:** Rebase onto the updated base branch.
+- **Already pushed to an open pull request:** Merge the updated base branch into this branch rather
+  than force-pushing, unless repository conventions require linear rebase-only history (in which
+  case push with `--force-with-lease`).
+- Resolve straightforward conflicts cleanly. Stop and escalate conflicts that touch sensitive or
+  out-of-scope code.
+- If updating the base changes code or test inputs during delivery, return to validation to rerun
+  affected checks before committing or pushing; during planning, recheck affected planning
+  documents, links, and any affected runnable prototype checks before committing or pushing.
+
 ## Group and inspect the changes
 
 Inspect the full working tree, staged and unstaged diffs, recent commits, current branch, and

@@ -63,9 +63,9 @@ providers within the same T3 Code thread shares workflow state automatically. Ou
 Antigravity uses `ANTIGRAVITY_CONVERSATION_ID` under `$GEMINI_HOME/work-system/state/` (or
 `~/.gemini/work-system/state/` when `GEMINI_HOME` is unset). If a runtime provides no conversation
 ID, pass `--conversation <id>` with a unique, stable ID for the thread; subsequent commands
-preserve that argument. To pick up an existing effort in a new thread or another agent, run
-`navigate.py adopt <workflow> <state> --record <path-or-url>`. Automatic compaction hook setup
-currently targets Codex and Claude Code only.
+preserve that argument. To pick up an existing effort or individual ticket in a new thread or
+another agent, run `navigate.py adopt <workflow> <state> --record <path-or-url>`. Automatic
+compaction hook setup currently targets Codex and Claude Code only.
 
 ## Work-system settings
 

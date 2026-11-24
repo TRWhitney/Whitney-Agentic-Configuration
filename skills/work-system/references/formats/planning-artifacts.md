@@ -6,8 +6,10 @@ and link the decisions that constrain the work. Keep check results and reasons i
 that already cover them.
 
 Each implementation ticket describes one observable result, its acceptance checks,
-prerequisites, accepted sources, and completion evidence. Size it for one fresh implementation
-context and an independently verifiable result. Order work by dependencies.
+prerequisites, accepted sources, portable `adopt` pickup command, and completion evidence. Size it
+for one fresh implementation context and an independently verifiable result. Order work by
+dependencies, placing shared types, schemas, or interfaces in an early foundation ticket and
+serializing heavy overlapping edits to the same core area with `Blocked by`.
 
 Prefer tickets that each deliver a working result across all needed layers. For a mechanical
 change too large to keep tests passing in one ticket, split it into adding the new structure,

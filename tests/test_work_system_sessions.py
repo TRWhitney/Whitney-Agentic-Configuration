@@ -656,6 +656,54 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
         )
         self.assertEqual(self.path("conversation-damaged").read_text(), "{broken")
 
+    def test_parallel_threads_adopt_distinct_tickets_and_complete_independently(
+        self,
+    ) -> None:
+        tickets_dir = self.root / ".work/parallel-demo/tickets"
+        tickets_dir.mkdir(parents=True)
+        ticket_one = tickets_dir / "01-alpha.md"
+        ticket_two = tickets_dir / "02-beta.md"
+        ticket_one.write_text("# 01 Alpha\n")
+        ticket_two.write_text("# 02 Beta\n")
+
+        self.environment["CODEX_THREAD_ID"] = "thread-ticket-1"
+        adopted_one = self.run_nav(
+            "adopt",
+            "novel-work",
+            "implementation",
+            "--record",
+            ".work/parallel-demo/tickets/01-alpha.md",
+        )
+        self.assertIn(str(ticket_one), adopted_one)
+
+        self.environment["CODEX_THREAD_ID"] = "thread-ticket-2"
+        adopted_two = self.run_nav(
+            "adopt",
+            "novel-work",
+            "implementation",
+            "--record",
+            ".work/parallel-demo/tickets/02-beta.md",
+        )
+        self.assertIn(str(ticket_two), adopted_two)
+
+        self.environment["CODEX_THREAD_ID"] = "thread-ticket-1"
+        self.run_nav("move", "novel-work", "implementation", "validation")
+        delivery_one = self.run_nav("move", "novel-work", "validation", "delivery")
+        self.assertIn("assigned-ticket-delivered", delivery_one)
+        completed = self.run_nav("move", "novel-work", "delivery", "complete")
+        self.assertIn("Workflow complete: novel-work", completed)
+        self.assertFalse(self.path("thread-ticket-1").exists())
+
+        self.environment["CODEX_THREAD_ID"] = "thread-ticket-2"
+        self.assertEqual(
+            self.progress("thread-ticket-2"),
+            {
+                "workflow": "novel-work",
+                "state": "implementation",
+                "record": str(ticket_two),
+            },
+        )
+
     def test_explicit_conversation_id_is_kept_in_continuation_commands(self) -> None:
         self.environment.pop("CODEX_THREAD_ID")
         output = self.run_nav("start", "novel-work", "--conversation", "explicit")

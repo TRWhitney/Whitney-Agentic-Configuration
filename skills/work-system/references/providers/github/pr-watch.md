@@ -53,8 +53,9 @@ Read failing check logs before editing code or rerunning checks, and classify th
   Reproduce locally, leave `pr-watch`, fix through `implementation -> validation -> delivery`,
   commit, push, and re-enter `pr-watch`.
 - **Base drift or merge conflict:** The branch conflicts with its base or depends on stale base
-  state. Inspect base branch health, rebase or merge cleanly per repository convention, and
-  revalidate locally before pushing. Refresh affected evidence when the base changes.
+  state. Inspect base branch health, merge the updated base cleanly (or rebase and push with
+  `--force-with-lease` when repository convention requires linear history), and revalidate locally
+  before pushing. Refresh affected evidence when the base changes.
 - **Transient infrastructure flake:** The log confirms a service or runner failure (timeout,
   network error, runner crash, or rate limit) rather than a repository defect. Retry the failing
   check up to three times; if it keeps failing, escalate rather than looping.

@@ -78,10 +78,11 @@ python3 <skill-directory>/scripts/navigate.py resume
 
 The navigator identifies the project record and restores this conversation's saved workflow state.
 Read its project guidance and linked records before continuing when present. If there is no active
-workflow, check whether I am continuing an existing effort from a work record (such as
-`.work/<effort>/status.md` or a GitHub issue); if so, read that record and pick up directly at its
-recorded state with `adopt` instead of starting over. Otherwise route the prompt. Named-location
-resume loads guidance without changing the saved state.
+workflow, check whether I am continuing an existing effort or assigned ticket from a work record
+(such as `.work/<effort>/status.md`, `.work/<effort>/tickets/<NN>-<slug>.md`, or a GitHub issue or
+sub-issue); if so, read that record and pick up directly at its recorded state with `adopt` instead
+of starting over. Otherwise route the prompt. Named-location resume loads guidance without changing
+the saved state.
 
 For automatic recovery, see [compaction hooks](references/compaction-hooks.md).
 

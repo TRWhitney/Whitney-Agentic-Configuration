@@ -71,7 +71,11 @@ Divide implementation into tickets that each fit one fresh agent context. Each m
 
 Prefer tickets that connect all layers needed for a result over tickets divided by file or
 technical component. Avoid file-by-file instructions, speculative tasks, and code likely to
-become outdated.
+become outdated. When multiple tickets depend on a new shared type, schema, or interface boundary,
+place that shared contract in an early foundation ticket before downstream tickets. Serialize
+tickets that heavily modify the same core area with `Blocked by` rather than leaving them
+unblocked together, and include a portable `adopt` pickup command on every implementation ticket
+so any unblocked ticket can start directly in its own thread or worktree.
 
 Check that tickets cover all agreed work without gaps or duplicate work. Write all
 implementation tickets before implementation starts. Order them by dependencies. Each ticket must

@@ -61,13 +61,21 @@ Store one ticket per result as `tickets/<NN>-<slug>.md`:
 
 ## Accepted sources
 
+## Continuation
+
+- Pickup command: `python3 <skill-directory>/scripts/navigate.py adopt novel-work implementation --record .work/<effort-slug>/tickets/<NN>-<slug>.md`
+
 ## Completion evidence
 ```
 
 Use `ready-for-agent`, `active`, `blocked`, and `complete` as the ticket lifecycle. Each ticket
 must fit one fresh context, connect the layers needed for one working result, and be
 independently demonstrable or verifiable. Use dependency order for numbering, but choose the
-next tickets by which dependencies are complete, not ticket numbers.
+next tickets by which dependencies are complete, not ticket numbers. Place shared types, schemas,
+or interfaces in an early foundation ticket when downstream tickets depend on them, and serialize
+tickets that heavily modify the same core area with `Blocked by`. Keep each ticket's live
+continuation notes (branch, commits, uncommitted paths, next action) and completion evidence on
+its own file so parallel worktree branches do not conflict on `status.md`.
 
 Prefer tickets that each deliver a working result across all needed layers. For a mechanical
 change too large to keep tests passing in one ticket, split it into adding the new structure,

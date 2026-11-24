@@ -116,11 +116,19 @@ does not itself require another issue. Close the parent when its accepted outcom
 
 ## Continuation
 
-Store status and continuation only in the parent issue, or the single issue for a tweak or fix.
-Update its `Continuation` section with the workflow, state, optional substate, a portable pickup
-command (`python3 <skill-directory>/scripts/navigate.py adopt <workflow> <state> --record <issue-url>`,
+Store effort-level status, planning or wrap-up continuation, and single-issue tweak or fix
+continuation in the parent (or single) issue. Update its `Continuation` section with the workflow,
+state, optional substate, portable pickup command
+(`python3 <skill-directory>/scripts/navigate.py adopt <workflow> <state> --record <issue-url>`,
 adding `--substate <name>` when active, without hardcoding an agent home path or an earlier
-thread's `--conversation` ID), next action, branch, relevant commits, this task's uncommitted
-paths, and verification results needed to continue. Link decision tickets, the planning map,
-accepted sources, and any PR. Replace stale details rather than appending a running log. Keep
-ticket-specific progress on its existing issue; do not create a status issue.
+thread's `--conversation` ID), next action, and links to decision tickets, the planning map,
+accepted sources, and active work. For a single-issue tweak or fix (or effort-level planning or
+wrap-up work), also record its branch, PR link, relevant prior commits, uncommitted paths, and
+verification results needed to continue.
+
+For multi-ticket `novel-work` implementation, store ticket-level `Continuation` (portable pickup
+command targeting the implementation sub-issue URL, branch, PR link, relevant prior commits,
+uncommitted paths, next action, and verification results needed to continue) and completion
+evidence on that ticket's own sub-issue rather than overwriting the parent issue's `Continuation`
+while sibling sub-issues may run in parallel. Replace stale details rather than appending a
+running log; do not create a separate status issue.

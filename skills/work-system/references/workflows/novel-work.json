@@ -136,6 +136,7 @@
       },
       "transitions": {
         "ticket-delivered": "implementation",
+        "assigned-ticket-delivered": "complete",
         "effort-delivered": "complete",
         "implementation-defect": "implementation",
         "evidence-gap": "validation",

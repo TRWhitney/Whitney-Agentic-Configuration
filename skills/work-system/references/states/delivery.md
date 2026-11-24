@@ -15,7 +15,8 @@ to hide defects, missing checks, or unresolved decisions.
 Review the complete work after its documents and records are up to date. Route problems by type:
 
 - Keep documentation, review, commit grouping, and commit problems in delivery.
-- Return missing, outdated, or inadequate checks to validation.
+- Return missing, outdated, or inadequate checks to validation, including affected checks after
+  updating the branch onto a newer base branch.
 - Return incorrect, incomplete, or unsafe behavior to implementation.
 - Return misunderstood requirements and unresolved decisions to the first state that can settle
   them.
@@ -29,7 +30,8 @@ Commit after documentation is up to date, both required review axes pass, and va
 the complete change. When I requested a council for this work, run the triggered `council`
 procedure after normal review passes and before committing; if council revisions change code,
 tests, or docs, run one bounded correction review over those changes before committing. Save
-agreed documents and completion records as the work-record guidance requires. Stay in delivery
+agreed documents and update any existing work record when the active workflow has work-record
+guidance; do not create a new work record for a workflow that does not use one. Stay in delivery
 while a commit blocker remains.
 
 Apply the commit procedure to the entire working tree, including my pre-existing changes and
@@ -37,9 +39,11 @@ unrelated completed work. Commit each completed result and check that the entire
 unless I explicitly told you to leave specific changes uncommitted. Changes outside your task
 still need commits.
 
-Complete every required delivery procedure before marking the work delivered. Use the
-continuation route if agreed work remains. Complete the workflow only when all agreed work is
-done and its work record is up to date.
+Complete every required delivery procedure before marking the work delivered. In multi-ticket
+efforts, use `ticket-delivered` when more tickets assigned to this thread remain,
+`assigned-ticket-delivered` when this thread was assigned a single ticket (or bounded subset) that
+is now delivered and its ticket record is up to date, and `effort-delivered` when all agreed work
+in the effort is complete and its effort record is up to date.
 
 ## Continue
 
