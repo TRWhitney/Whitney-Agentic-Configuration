@@ -364,9 +364,13 @@ def check_result(
     if isinstance(check, SessionCommitsCheck):
         listed = workspace.navigate(thread, ["commit", "list"]).splitlines()[1:]
         actual_commits = {value for value in listed if value != "None."}
-        expected_commits = set(git(workspace.root, "rev-list", "HEAD").splitlines())
-        if not check.include_initial:
-            expected_commits.discard(workspace.initial_commit)
+        revision_range = (
+            "HEAD" if check.include_initial else f"{workspace.initial_commit}..HEAD"
+        )
+        expected_commits = (
+            set(git(workspace.root, "rev-list", revision_range).splitlines())
+            - workspace.base_commits
+        )
         return actual_commits == expected_commits, (
             f"Expected recorded commits: {sorted(expected_commits)}; "
             f"actual: {sorted(actual_commits)}"
@@ -377,9 +381,12 @@ def check_result(
         return completed, "No active workflow remains."
     if isinstance(check, CommitGroupsCheck):
         history = git(workspace.root, "rev-list", "--reverse", "HEAD").splitlines()
-        if not history or history[0] != workspace.initial_commit:
+        if workspace.initial_commit not in history:
             return False, "The initial commit was rewritten."
-        commits = history[1:]
+        after_initial = history[history.index(workspace.initial_commit) + 1 :]
+        commits = [
+            commit for commit in after_initial if commit not in workspace.base_commits
+        ]
         groups = [
             frozenset(
                 git(

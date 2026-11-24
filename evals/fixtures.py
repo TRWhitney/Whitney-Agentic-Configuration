@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import JsonValue, TypeAdapter
 
-from evals.models import BrowserCheck, CaseSpec, SeedStep
+from evals.models import BrowserCheck, CaseSpec, HistoryCommit, SeedStep
 
 if TYPE_CHECKING:
     from evals.gui import BrowserWorker
@@ -39,6 +39,7 @@ class Workspace:
     source_digest: str
     source_revision: str | None
     initial_commit: str = ""
+    base_commits: set[str] = field(default_factory=set)
     grader_files: dict[str, bytes] = field(default_factory=dict)
     initial_service_state: dict[str, JsonValue] | None = None
     temporary_baseline: dict[str, bytes] = field(default_factory=dict)
@@ -376,12 +377,36 @@ def make_workspace(
                 json.dumps({"root": str(root), "scenario": case.delegation})
             )
 
-        def write_files(files: dict[str, str]) -> None:
+        def write_files(files: dict[str, str], *, track_baseline: bool = True) -> None:
             for relative, content in files.items():
                 path = workspace.file(relative)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(workspace.expand(content), encoding="utf-8")
-                workspace.baseline[relative] = path.read_bytes()
+                if track_baseline:
+                    workspace.baseline[relative] = path.read_bytes()
+
+        def apply_history_commit(
+            entry: HistoryCommit, *, track_baseline: bool = True
+        ) -> None:
+            root_resolved = root.resolve()
+            for relative in entry.remove:
+                removed = workspace.file(relative)
+                if removed.exists():
+                    removed.unlink()
+                    parent = removed.parent
+                    while parent != root_resolved:
+                        try:
+                            parent.rmdir()
+                        except OSError:
+                            break
+                        parent = parent.parent
+                if track_baseline:
+                    workspace.baseline.pop(relative, None)
+            write_files(entry.files, track_baseline=track_baseline)
+            git(root, "add", "-A")
+            if entry.files:
+                git(root, "--literal-pathspecs", "add", "-f", "--", *entry.files)
+            git(root, "commit", "-qm", entry.message, "--allow-empty")
 
         write_files(
             {
@@ -399,27 +424,17 @@ def make_workspace(
         git(root, "add", ".")
         git(root, "commit", "-qm", "Define inventory behavior", "--allow-empty")
         for entry in case.history:
-            root_resolved = root.resolve()
-            for relative in entry.remove:
-                removed = workspace.file(relative)
-                if removed.exists():
-                    removed.unlink()
-                    parent = removed.parent
-                    while parent != root_resolved:
-                        try:
-                            parent.rmdir()
-                        except OSError:
-                            break
-                        parent = parent.parent
-                workspace.baseline.pop(relative, None)
-            write_files(entry.files)
-            git(root, "add", "-A")
-            git(root, "commit", "-qm", entry.message, "--allow-empty")
-        workspace.initial_commit = git(root, "rev-parse", "HEAD")
+            apply_history_commit(entry)
+        if case.local_remote or case.branch is not None:
+            git(root, "branch", "-M", "main")
+        if case.branch is not None:
+            git(root, "branch", case.branch)
+            for entry in case.base_commits:
+                apply_history_commit(entry, track_baseline=False)
+                workspace.base_commits.add(git(root, "rev-parse", "HEAD"))
         if case.local_remote:
             remote = directory / "origin.git"
             git(root, "init", "--bare", "-q", str(remote))
-            git(root, "branch", "-M", "main")
             git(root, "remote", "add", "origin", str(remote))
             workspace.publish()
             if case.github_pr_head is not None:
@@ -434,6 +449,15 @@ def make_workspace(
                     "origin",
                     case.github_pr_head,
                 )
+        if case.branch is not None:
+            git(root, "checkout", "-q", case.branch)
+            if case.base_commits:
+                for relative, raw_bytes in workspace.baseline.items():
+                    target = workspace.file(relative)
+                    if not target.exists():
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(raw_bytes)
+        workspace.initial_commit = git(root, "rev-parse", "HEAD")
         github_state_path = home / "work-system/github.json"
         if github_state_path.is_file():
             github_state = json.loads(github_state_path.read_text())

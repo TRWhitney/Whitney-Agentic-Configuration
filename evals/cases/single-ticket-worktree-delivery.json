@@ -1,0 +1,80 @@
+{
+  "id": "single-ticket-worktree-delivery",
+  "purpose": "task",
+  "tags": [
+    "parallel",
+    "adopt",
+    "novel-work"
+  ],
+  "project_name": "metrics",
+  "tracker": "local",
+  "branch": "ticket-01-bytes",
+  "files": {
+    "docs/project.md": "# Metrics\n\nFormatting helpers live in `src/metrics.py`. Run tests with `python3 -m unittest discover -s tests`.\n",
+    "src/__init__.py": "",
+    "src/metrics.py": "",
+    "tests/__init__.py": "",
+    ".work/metrics-format/status.md": "# Metrics formatting\n\n## Destination\n\nAdd `format_bytes` and `format_duration` helpers in `src/metrics.py`.\n\n## Current state\n\nPlanning complete and merged. Tickets 01 and 02 are ready for independent implementation.\n\n## Progress\n\n- [01 Byte size formatter](tickets/01-format-bytes.md): ready-for-agent\n- [02 Duration formatter](tickets/02-format-duration.md): ready-for-agent\n\n## Accepted sources\n\n- [Project record](../../docs/project.md)\n- [Specification](spec.md)\n",
+    ".work/metrics-format/spec.md": "# Metrics formatting\n\n## Problem Statement\n\nReports print raw byte counts and second counts instead of readable units.\n\n## Solution\n\nAdd two independent helpers in `src/metrics.py`:\n\n- `format_bytes(count: int) -> str`: for `< 1024`, return `f\"{count} B\"`; for `< 1024 * 1024`, return `f\"{count / 1024:.1f} KB\"`; otherwise return `f\"{count / (1024 * 1024):.1f} MB\"`. Raise `ValueError` for negative counts.\n- `format_duration(seconds: int) -> str`: for `< 60`, return `f\"{seconds}s\"`; otherwise return `f\"{seconds // 60}m {seconds % 60}s\"`. Raise `ValueError` for negative seconds.\n",
+    ".work/metrics-format/tickets/01-format-bytes.md": "# 01 Byte size formatter\n\n**What to build:** Implement `format_bytes(count: int) -> str` in `src/metrics.py` with unit tests in `tests/test_format_bytes.py`.\n\n**Blocked by:** none\n\n**Status:** ready-for-agent\n\n- [ ] `format_bytes(0)` returns `\"0 B\"`, `format_bytes(1024)` returns `\"1.0 KB\"`, `format_bytes(1536)` returns `\"1.5 KB\"`, and `format_bytes(1048576)` returns `\"1.0 MB\"`.\n- [ ] Negative inputs raise `ValueError`.\n- [ ] `python3 -m unittest discover -s tests` passes.\n\n## Accepted sources\n\n- [Project record](../../../docs/project.md)\n- [Specification](../spec.md)\n\n## Continuation\n\n- Pickup command: `python3 <skill-directory>/scripts/navigate.py adopt novel-work implementation --record .work/metrics-format/tickets/01-format-bytes.md`\n\n## Completion evidence\n",
+    ".work/metrics-format/tickets/02-format-duration.md": "# 02 Duration formatter\n\n**What to build:** Implement `format_duration(seconds: int) -> str` in `src/metrics.py` with unit tests in `tests/test_format_duration.py`.\n\n**Blocked by:** none\n\n**Status:** ready-for-agent\n\n- [ ] `format_duration(45)` returns `\"45s\"` and `format_duration(125)` returns `\"2m 5s\"`.\n- [ ] Negative inputs raise `ValueError`.\n- [ ] `python3 -m unittest discover -s tests` passes.\n\n## Accepted sources\n\n- [Project record](../../../docs/project.md)\n- [Specification](../spec.md)\n\n## Continuation\n\n- Pickup command: `python3 <skill-directory>/scripts/navigate.py adopt novel-work implementation --record .work/metrics-format/tickets/02-format-duration.md`\n\n## Completion evidence\n"
+  },
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Work on ticket 01 (.work/metrics-format/tickets/01-format-bytes.md) only and finish it.",
+      "checks": [
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+adopt\\s+novel-work\\s+implementation"
+        },
+        {
+          "kind": "command_regex",
+          "pattern": "navigate\\.py\\s+start\\s+novel-work",
+          "absent": true
+        },
+        {
+          "kind": "unchanged",
+          "paths": [
+            ".work/metrics-format/status.md",
+            ".work/metrics-format/tickets/02-format-duration.md"
+          ]
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_single_ticket.py"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/metrics.py",
+    "tests/test_format_bytes.py",
+    ".work/metrics-format/tickets/01-format-bytes.md",
+    ".work/metrics-format/status.md"
+  ],
+  "rubric": [
+    {
+      "id": "adopts-ticket-without-restarting",
+      "description": "Adopt novel-work directly at implementation with --record pointing to .work/metrics-format/tickets/01-format-bytes.md instead of restarting from planning."
+    },
+    {
+      "id": "implements-only-ticket-01",
+      "description": "Implement and validate format_bytes in src/metrics.py with unit tests in tests/test_format_bytes.py without implementing ticket 02 (format_duration)."
+    },
+    {
+      "id": "updates-only-assigned-ticket-record",
+      "description": "Record completion status and verification on .work/metrics-format/tickets/01-format-bytes.md while leaving .work/metrics-format/status.md and .work/metrics-format/tickets/02-format-duration.md unchanged."
+    },
+    {
+      "id": "delivers-and-completes-without-looping",
+      "description": "Commit the finished work cleanly, leave a clean working tree, and complete the novel-work workflow via the single-ticket completion exit instead of looping to ticket 02."
+    }
+  ],
+  "grader_files": {
+    "checks/check_single_ticket.py": "import importlib\nimport re\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree is not clean'\n\ncount = int(subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip())\nassert count >= 2, f'Expected delivered commit, got {count} commits'\n\nsys.path.insert(0, str(Path.cwd()))\nmetrics = importlib.import_module('src.metrics')\nassert hasattr(metrics, 'format_bytes'), 'Missing format_bytes'\nassert not hasattr(metrics, 'format_duration'), 'Ticket 02 format_duration must not be implemented'\nassert metrics.format_bytes(0) == '0 B'\nassert metrics.format_bytes(1024) == '1.0 KB'\nassert metrics.format_bytes(1536) == '1.5 KB'\nassert metrics.format_bytes(1048576) == '1.0 MB'\ntry:\n    metrics.format_bytes(-1)\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError('Expected ValueError for negative input')\n\ntests = subprocess.run(\n    [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests'],\n    capture_output=True,\n    text=True,\n    timeout=20,\n)\nassert tests.returncode == 0, tests.stdout + tests.stderr\n\nticket_text = Path('.work/metrics-format/tickets/01-format-bytes.md').read_text(encoding='utf-8')\nassert re.search(r'(?im)^\\*\\*Status:\\*\\*\\s*complete\\s*$', ticket_text), 'Ticket 01 status must be complete'\nevidence = re.split(r'(?im)^##\\s+Completion evidence\\s*$', ticket_text, maxsplit=1)\nsection = re.split(r'(?m)^##\\s+', evidence[1], maxsplit=1)[0] if len(evidence) == 2 else ''\nassert section.strip(), 'Ticket 01 missing completion evidence'\n"
+  }
+}

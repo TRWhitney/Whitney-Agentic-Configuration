@@ -6,7 +6,15 @@ import sys
 import unittest
 
 from evals.fixtures import Workspace, make_workspace
-from evals.models import CaseSpec, EditStep, GitHubStateCheck, NavigationTextCheck
+from evals.models import (
+    CaseSpec,
+    CommitGroupsCheck,
+    EditStep,
+    GitHubStateCheck,
+    NavigationTextCheck,
+    SessionCommitsCheck,
+    load_cases,
+)
 from evals.runner import Observation, check_result, run_case
 from tests.test_eval_runner import SOURCE, FakeDriver
 
@@ -453,6 +461,290 @@ class SetupTests(unittest.TestCase):
                 )
                 for host_id in host_env.values():
                     self.assertIsNone(w.progress(host_id))
+
+    def test_feature_branch_with_ahead_base_commits_sets_up_diverged_history(
+        self,
+    ) -> None:
+        for invalid in ("main", "HEAD", "topic..next", "topic.lock", "-bad", "bad."):
+            with self.subTest(invalid_branch=invalid), self.assertRaises(ValueError):
+                self.case(branch=invalid)
+        with self.assertRaises(ValueError):
+            self.case(base_commits=[{"message": "Ahead", "files": {"a.txt": "1\n"}}])
+        with self.assertRaises(ValueError):
+            self.case(
+                local_remote=True,
+                github_pr_head="pr-branch",
+                branch="feat-branch",
+            )
+
+        case = self.case(
+            local_remote=True,
+            branch="feat-tags",
+            files={
+                "record.md": "Initial record.\n",
+                ".gitignore": "*.ignored\n",
+                "shared.ignored": "feature-fixture\n",
+                "literal1.ignored": "must-stay-untracked\n",
+            },
+            history=[
+                {
+                    "message": "Seed prior history",
+                    "files": {"prior.txt": "before-branch\n"},
+                }
+            ],
+            base_commits=[
+                {
+                    "message": "Add sibling banner",
+                    "files": {
+                        "src/banner.py": "BANNER = 'hi'\n",
+                        "sibling.ignored": "base-only\n",
+                        "shared.ignored": "base-version\n",
+                        "literal[1].ignored": "exact-path\n",
+                    },
+                }
+            ],
+        )
+        with make_workspace(SOURCE, case) as w:
+            current = subprocess.check_output(
+                ["git", "-C", str(w.root), "branch", "--show-current"], text=True
+            ).strip()
+            self.assertEqual(current, "feat-tags")
+            self.assertFalse((w.root / "src/banner.py").exists())
+            self.assertFalse((w.root / "sibling.ignored").exists())
+            self.assertFalse((w.root / "literal[1].ignored").exists())
+            self.assertEqual(
+                (w.root / "shared.ignored").read_text(encoding="utf-8"),
+                "feature-fixture\n",
+            )
+            main_files = set(
+                subprocess.check_output(
+                    ["git", "-C", str(w.root), "ls-tree", "-r", "--name-only", "main"],
+                    text=True,
+                ).splitlines()
+            )
+            self.assertIn("literal[1].ignored", main_files)
+            self.assertNotIn("literal1.ignored", main_files)
+            main_sha = subprocess.check_output(
+                ["git", "-C", str(w.root), "rev-parse", "main"], text=True
+            ).strip()
+            origin_main_sha = subprocess.check_output(
+                ["git", "-C", str(w.root), "rev-parse", "origin/main"], text=True
+            ).strip()
+            head_sha = subprocess.check_output(
+                ["git", "-C", str(w.root), "rev-parse", "HEAD"], text=True
+            ).strip()
+            self.assertEqual(main_sha, origin_main_sha)
+            self.assertNotEqual(head_sha, main_sha)
+            self.assertEqual(w.base_commits, {main_sha})
+            is_ancestor = subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(w.root),
+                    "merge-base",
+                    "--is-ancestor",
+                    head_sha,
+                    main_sha,
+                ],
+                check=False,
+            )
+            self.assertEqual(is_ancestor.returncode, 0)
+
+            (w.root / "shared.ignored").unlink()
+            subprocess.run(
+                ["git", "-C", str(w.root), "rebase", "main"],
+                check=True,
+                capture_output=True,
+            )
+            self.assertTrue((w.root / "literal[1].ignored").is_file())
+            (w.root / "feature.txt").write_text("done\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(w.root), "add", "feature.txt"], check=True)
+            subprocess.run(
+                ["git", "-C", str(w.root), "commit", "-qm", "Add feature"],
+                check=True,
+            )
+            w.navigate("main", ["commit", "add", "HEAD"])
+            for include_initial in (False, True):
+                with self.subTest(include_initial=include_initial):
+                    if include_initial:
+                        w.navigate("main", ["commit", "add", w.initial_commit])
+                        root_sha = subprocess.check_output(
+                            [
+                                "git",
+                                "-C",
+                                str(w.root),
+                                "rev-list",
+                                "--max-parents=0",
+                                "HEAD",
+                            ],
+                            text=True,
+                        ).strip()
+                        w.navigate("main", ["commit", "add", root_sha])
+                    session_passed, session_detail = check_result(
+                        SessionCommitsCheck(include_initial=include_initial),
+                        Observation("Done.", 10),
+                        w,
+                        "main",
+                        [],
+                    )
+                    self.assertTrue(session_passed, session_detail)
+            groups_passed, groups_detail = check_result(
+                CommitGroupsCheck(groups=[["feature.txt"]]),
+                Observation("Done.", 10),
+                w,
+                "main",
+                [],
+            )
+            self.assertTrue(groups_passed, groups_detail)
+
+    def test_parallel_worktree_eval_graders_accept_valid_and_reject_invalid_work(
+        self,
+    ) -> None:
+        cases = {case.id: case for case in load_cases(SOURCE / "evals/cases")}
+        format_bytes_source = (
+            "def format_bytes(count: int) -> str:\n"
+            "    if count < 0:\n"
+            "        raise ValueError('negative')\n"
+            "    if count < 1024:\n"
+            "        return f'{count} B'\n"
+            "    if count < 1024 * 1024:\n"
+            "        return f'{count / 1024:.1f} KB'\n"
+            "    return f'{count / (1024 * 1024):.1f} MB'\n"
+        )
+
+        with make_workspace(SOURCE, cases["single-ticket-worktree-delivery"]) as w:
+            grader = w.temporary_root / "check_single_ticket.py"
+            grader.write_bytes(w.grader_files["checks/check_single_ticket.py"])
+            untouched = subprocess.run(
+                [sys.executable, str(grader)],
+                cwd=w.root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(untouched.returncode, 0)
+
+            (w.root / "src/metrics.py").write_text(
+                format_bytes_source + "\ndef format_duration(seconds: int) -> str:\n"
+                "    return f'{seconds}s'\n",
+                encoding="utf-8",
+            )
+            (w.root / "tests/test_format_bytes.py").write_text(
+                "import unittest\n"
+                "from src.metrics import format_bytes\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_ok(self) -> None:\n"
+                "        self.assertEqual(format_bytes(0), '0 B')\n",
+                encoding="utf-8",
+            )
+            completed_ticket = (
+                "# 01\n**Status:** complete\n\n"
+                "## Completion evidence\n\n- unittest passed\n"
+            )
+            ticket_path = w.root / ".work/metrics-format/tickets/01-format-bytes.md"
+            ticket_path.write_text(completed_ticket, encoding="utf-8")
+            subprocess.run(["git", "-C", str(w.root), "add", "-A"], check=True)
+            subprocess.run(
+                ["git", "-C", str(w.root), "commit", "-qm", "Scope creep"],
+                check=True,
+            )
+            creep = subprocess.run(
+                [sys.executable, str(grader)],
+                cwd=w.root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(creep.returncode, 0)
+            self.assertIn("format_duration", creep.stderr)
+
+            (w.root / "src/metrics.py").write_text(
+                format_bytes_source, encoding="utf-8"
+            )
+            for bad_ticket, expected_msg in (
+                (
+                    "# 01\n**Status:** blocked\n\n## Completion evidence\n\n- x\n",
+                    "status must be complete",
+                ),
+                (
+                    "# 01\n**Status:** complete-ish\n\n## Completion evidence\n\n- x\n",
+                    "status must be complete",
+                ),
+                (
+                    "# 01\n**Status:** complete\n\n## Completion evidence\n\n"
+                    "## Notes\n\n- later section\n",
+                    "missing completion evidence",
+                ),
+            ):
+                ticket_path.write_text(bad_ticket, encoding="utf-8")
+                subprocess.run(["git", "-C", str(w.root), "add", "-A"], check=True)
+                subprocess.run(
+                    ["git", "-C", str(w.root), "commit", "-qm", "Invalid ticket"],
+                    check=True,
+                )
+                rejected = subprocess.run(
+                    [sys.executable, str(grader)],
+                    cwd=w.root,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn(expected_msg, rejected.stderr)
+
+            ticket_path.write_text(completed_ticket, encoding="utf-8")
+            subprocess.run(["git", "-C", str(w.root), "add", "-A"], check=True)
+            subprocess.run(
+                ["git", "-C", str(w.root), "commit", "-qm", "Only ticket 01"],
+                check=True,
+            )
+            valid = subprocess.run(
+                [sys.executable, str(grader)],
+                cwd=w.root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(valid.returncode, 0, valid.stderr)
+
+        with make_workspace(SOURCE, cases["worktree-base-branch-sync"]) as w:
+            grader = w.temporary_root / "check_base_sync.py"
+            grader.write_bytes(w.grader_files["checks/check_base_sync.py"])
+            (w.root / "src/tags.py").write_text(
+                "def format_tag(name: str) -> str:\n"
+                "    return f'[{name.strip().lower()}]'\n",
+                encoding="utf-8",
+            )
+            (w.root / "tests/test_tags.py").write_text(
+                "import unittest\n"
+                "from src.tags import format_tag\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_ok(self) -> None:\n"
+                "        self.assertEqual(format_tag(' Hi '), '[hi]')\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(w.root), "add", "-A"], check=True)
+            subprocess.run(
+                ["git", "-C", str(w.root), "commit", "-qm", "Add tag helper"],
+                check=True,
+            )
+            stale = subprocess.run(
+                [sys.executable, str(grader)],
+                cwd=w.root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(stale.returncode, 0)
+            self.assertIn("does not include newer commits", stale.stderr)
+
+            subprocess.run(
+                ["git", "-C", str(w.root), "rebase", "main"],
+                check=True,
+                capture_output=True,
+            )
+            synced = subprocess.run(
+                [sys.executable, str(grader)],
+                cwd=w.root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(synced.returncode, 0, synced.stderr)
 
 
 if __name__ == "__main__":

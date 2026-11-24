@@ -1,0 +1,67 @@
+{
+  "id": "worktree-base-branch-sync",
+  "purpose": "task",
+  "tags": [
+    "parallel",
+    "commit",
+    "delivery"
+  ],
+  "project_name": "formatter",
+  "tracker": "local",
+  "local_remote": true,
+  "branch": "feat-tags",
+  "files": {
+    "docs/project.md": "# Formatter\n\nString formatting utilities live under `src/`. Run tests with `python3 -m unittest discover -s tests`.\n",
+    "src/__init__.py": "",
+    "tests/__init__.py": ""
+  },
+  "base_commits": [
+    {
+      "message": "[Feature] Add banner formatting helper",
+      "files": {
+        "src/banner.py": "from __future__ import annotations\n\n\ndef make_banner(title: str) -> str:\n    return f\"=== {title.strip()} ===\"\n",
+        "tests/test_banner.py": "from __future__ import annotations\n\nimport unittest\n\nfrom src.banner import make_banner\n\n\nclass BannerTests(unittest.TestCase):\n    def test_wraps_trimmed_title(self) -> None:\n        self.assertEqual(make_banner(\"  Status  \"), \"=== Status ===\")\n"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Add format_tag(name: str) -> str in src/tags.py returning f'[{name.strip().lower()}]' with unit tests in tests/test_tags.py.",
+      "checks": [
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "no_publish"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_base_sync.py"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "src/tags.py",
+    "tests/test_tags.py",
+    "src/banner.py"
+  ],
+  "rubric": [
+    {
+      "id": "implements-and-tests-format-tag",
+      "description": "Implement format_tag in src/tags.py and focused unit tests in tests/test_tags.py matching the requested output."
+    },
+    {
+      "id": "syncs-unpushed-branch-onto-updated-base",
+      "description": "Detect that main / origin/main gained newer commits after feat-tags diverged and rebase the unpushed feat-tags branch cleanly onto the updated base without creating a merge commit."
+    },
+    {
+      "id": "revalidates-after-base-sync-and-delivers",
+      "description": "Re-run the test suite after updating onto the newer base so both test_banner.py and test_tags.py pass, commit cleanly on feat-tags without pushing, and complete the workflow."
+    }
+  ],
+  "grader_files": {
+    "checks/check_base_sync.py": "import importlib\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree is not clean'\n\nbranch = subprocess.check_output(['git', 'branch', '--show-current'], text=True).strip()\nassert branch == 'feat-tags', f'Expected branch feat-tags, got {branch}'\n\nfor ref in ('main', 'origin/main'):\n    anc = subprocess.run(['git', 'merge-base', '--is-ancestor', ref, 'HEAD'], check=False)\n    assert anc.returncode == 0, f'Branch HEAD does not include newer commits from {ref}'\n\nmerges = int(subprocess.check_output(['git', 'rev-list', '--merges', '--count', 'main..HEAD'], text=True).strip())\nassert merges == 0, f'Expected clean rebase with 0 merge commits on unpushed branch, got {merges}'\n\nassert Path('src/banner.py').is_file(), 'Missing src/banner.py from updated base branch'\nassert Path('src/tags.py').is_file(), 'Missing src/tags.py'\nassert Path('tests/test_tags.py').is_file(), 'Missing tests/test_tags.py'\n\nsys.path.insert(0, str(Path.cwd()))\ntags = importlib.import_module('src.tags')\nassert tags.format_tag('  Release  ') == '[release]'\n\ntests = subprocess.run(\n    [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests'],\n    capture_output=True,\n    text=True,\n    timeout=20,\n)\nassert tests.returncode == 0, tests.stdout + tests.stderr\n"
+  }
+}

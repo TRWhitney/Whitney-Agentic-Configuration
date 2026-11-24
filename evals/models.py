@@ -357,6 +357,8 @@ class CaseSpec(Definition):
     browser_tools: bool = False
     candidate_role: Literal["primary", "implementation-worker"] = "primary"
     local_remote: bool = False
+    branch: Identifier | None = None
+    base_commits: list[HistoryCommit] = Field(default_factory=list)
     tracker: Literal["local", "github"] = "local"
     github_merge_policy: Literal["manual", "when-ready"] | None = None
     github_pr_state: Literal["OPEN", "CLOSED", "MERGED"] | None = "OPEN"
@@ -392,15 +394,32 @@ class CaseSpec(Definition):
                 if any(other.startswith(path + "/") for other in paths[index + 1 :]):
                     raise ValueError(f"setup file is also a directory: {path}")
 
+        def apply_history(
+            snapshot: dict[RelativePath, str], commits: list[HistoryCommit]
+        ) -> None:
+            for commit in commits:
+                for removed in commit.remove:
+                    snapshot.pop(removed, None)
+                snapshot.update(commit.files)
+                all_paths.update(commit.files)
+                validate_snapshot(snapshot)
+
         setup_files: dict[RelativePath, str] = dict(self.files)
         all_paths: set[RelativePath] = set(setup_files)
         validate_snapshot(setup_files)
-        for commit in self.history:
-            for removed in commit.remove:
-                setup_files.pop(removed, None)
-            setup_files.update(commit.files)
-            all_paths.update(commit.files)
-            validate_snapshot(setup_files)
+        apply_history(setup_files, self.history)
+        if self.branch is not None and (
+            self.branch in {"main", "HEAD"}
+            or ".." in self.branch
+            or self.branch.endswith((".", ".lock"))
+        ):
+            raise ValueError(f"invalid feature branch name: {self.branch}")
+        if self.base_commits and self.branch is None:
+            raise ValueError("base_commits requires a non-main branch")
+        if self.branch is not None and self.github_pr_head is not None:
+            raise ValueError("branch cannot be combined with github_pr_head")
+        if self.base_commits:
+            apply_history(dict(setup_files), self.base_commits)
         setup_files.update(self.uncommitted_files)
         all_paths.update(self.uncommitted_files)
         validate_snapshot(setup_files)
@@ -420,7 +439,7 @@ class CaseSpec(Definition):
             raise ValueError(
                 "github_pr_head requires local_remote and a non-main branch"
             )
-        for path in all_paths:
+        for path in (*self.files, *self.uncommitted_files):
             if any(part.casefold() == ".git" for part in path.split("/")):
                 raise ValueError("setup files cannot write .git")
         for step in self.steps:
