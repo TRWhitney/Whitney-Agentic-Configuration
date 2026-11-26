@@ -86,9 +86,11 @@ When any member scores below the target threshold:
    yourself or delegate it (`delegate` / `subagent-implementation`), provide the specific council
    critiques and required changes, never just the numeric scores.
 4. **Revise and re-validate before the next round:** For delivery work, route back through
-   `implementation` -> `validation` -> `delivery` and re-run affected checks (including fresh
-   visual captures for UI changes) so the council never evaluates broken or stale output. For
-   in-progress planning or question artifacts, update the artifact directly before the next round.
+   `implementation` -> `validation` -> `delivery` using `--reason council` on the `delivery` to
+   `implementation` move (so council rounds are not counted as review returns) and re-run affected
+   checks (including fresh visual captures for UI changes) so the council never evaluates broken or
+   stale output. For in-progress planning or question artifacts, update the artifact directly
+   before the next round.
 
 ## Stop conditions
 
@@ -109,10 +111,12 @@ Once the council meets the target threshold in `delivery`:
   accurate) before `commit`. Do not repeat full 4-axis review on every intermediate council round.
 - If that correction review requires only mechanical cleanup (such as formatting, comments, or
   type annotations) that does not change user-visible behavior, architecture, appearance, or
-  evaluated documentation content, fix, re-validate, re-verify the correction review, and commit
-  without rerunning the council. If it requires a substantive behavioral, architectural, visual,
-  or content change that could affect council scores, run a fresh council round after validation
-  so the reported unanimous score matches the delivered output.
+  evaluated documentation content, apply it (using `--reason mechanical-cleanup` when moving from
+  `delivery` to `implementation`), re-validate, and commit without a second correction review or
+  rerunning the council. If it reports a substantive behavioral, architectural, visual, or content
+  blocker, stop and escalate the remaining blocker, tradeoff, and options to me rather than
+  looping; if I authorize fixing it, re-validate and run a fresh council round so the reported
+  unanimous score matches the delivered output.
 - Delete temporary captures after council and review complete and before committing.
 - Include a concise council summary in the result: panel used (and any downgrade warning), target
   threshold, per-round scores by member, key revisions applied, and pass or stop status.

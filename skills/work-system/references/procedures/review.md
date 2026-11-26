@@ -17,25 +17,40 @@ retention rules and explicit exceptions in each assignment. Do not require commi
 or full run histories unless I explicitly requested them.
 
 For the initial complete review, provide these sources without prior conclusions, suspected
-defects, or unrelated project history. For a correction review, also provide the admitted
-blocking findings, the correction, and renewed evidence. Bound that review to those findings,
-the correction, and conclusions the correction could plausibly affect.
+defects, or unrelated project history. For a correction review, provide the admitted blocking
+findings, the exact changes made to address them, and renewed verification evidence. Bound that
+review strictly to those admitted findings, the correction changes, and conclusions those changes
+could plausibly affect. Do not re-audit unchanged code or reopen settled parts of the initial
+review.
 
 ## Dispatch independent review
 
 Perform one complete review of the accepted outcome. Do not dispatch another complete review
 merely because the first review found a blocker.
 
-Prefer separate fresh-context subagents for the intent and engineering axes when available. When
-the navigator supplies an `Agent routing (review)` section, follow its rules for each axis (using
-pinned profiles, exact-model dispatch, and usage-limit fallback warnings for configured axes, and
-its `prefer_cross_family` guidance for unpinned axes). Otherwise, when the harness
-provides another model family or provider, prefer it for independent review over the model family
-that implemented the work; otherwise use a fresh-context subagent of the current provider. One
-fresh reviewer may cover both for a genuinely small, low-risk change if it reports each axis
-separately. Assign the comment axis to its own fresh-context subagent. Assign the simplification
-axis to its own fresh-context subagent whenever the change includes code or tests. If fresh
-contexts are unavailable, perform the reviews yourself and do not claim independent review.
+For the initial complete review, prefer separate fresh-context subagents for the intent and
+engineering axes when available. When the navigator supplies an `Agent routing (review)` section,
+follow its rules for each axis (using pinned profiles, exact-model dispatch, and usage-limit
+fallback warnings for configured axes, and its `prefer_cross_family` guidance for unpinned axes).
+Otherwise, when the harness provides another model family or provider, prefer it for independent
+review over the model family that implemented the work; otherwise use a fresh-context subagent of
+the current provider. One fresh reviewer may cover both for a genuinely small, low-risk change if
+it reports each axis separately. Assign the comment axis to its own fresh-context subagent. Assign
+the simplification axis to its own fresh-context subagent whenever the change includes code or
+tests. If fresh contexts are unavailable, perform the reviews yourself and do not claim
+independent review.
+
+For a correction review, run a single bounded pass covering only the axes relevant to the
+correction: the axes that had admitted blockers (or, for a post-council bounded correction review
+over council-driven changes, the intent axis plus the engineering axis when code or tests
+changed), plus the comment axis only when the correction adds or edits comments, and the
+simplification axis only when the correction introduces non-trivial new code. One fresh reviewer
+may cover the relevant axes for a small correction if it reports each axis separately. Tell
+correction reviewers to verify that the admitted blockers are resolved, check only for direct
+regressions introduced by the correction, treat findings as blocking only when they break
+accepted requirements, cause data loss or security risks, or introduce real regressions in
+supported usage, and classify synthetic or exhaustive edge-case permutations of heuristic rules
+not promised by accepted sources as nonblocking follow-ups.
 
 Give every reviewer the files they may read and Git operations they may use. Reviewers must work
 read-only: they must not edit or format files, stage or commit changes, alter repository
@@ -81,10 +96,10 @@ Treat a finding as blocking only when all of these conditions hold:
 - Correcting it belongs to the current accepted outcome rather than unrelated future work.
 
 A concern that does not meet every condition must not fail the review. Reject speculative
-hardening, stylistic preference, exhaustive combinations not promised by accepted sources, and
-misuse outside the supported boundary. Record a concrete and useful concern as a nonblocking
-follow-up only when it would help future work; do not add it to the active workflow without my
-acceptance.
+hardening, stylistic preference, synthetic or exhaustive edge-case permutations of heuristic or
+best-effort rules not promised by accepted sources, and misuse outside the supported boundary.
+Record a concrete and useful concern as a nonblocking follow-up only when it would help future
+work; do not add it to the active workflow without my acceptance.
 
 Report a credible security or data-loss concern immediately even when its ownership lies outside
 the accepted outcome. Treat uncertainty about which task covers a problem or which uses are
@@ -94,11 +109,25 @@ Fix confirmed bugs that contradict the accepted requirements, including bugs out
 the current change.
 
 Do not modify the work while reviewing it. An admitted blocking finding makes the review fail.
-After corrections and validation, perform a correction review of the admitted findings, the
-correction, and affected conclusions. Admit a new blocker during correction review only when the
-correction caused it or it invalidates a conclusion within that boundary. Repeat the complete
-review only when corrections substantially change agreed behavior, public interfaces,
-architecture, or the set of changed files enough that the earlier review no longer applies.
+After fixing admitted blockers from the initial review and re-validating, run one bounded
+correction review over the admitted findings, the correction changes, and conclusions those
+changes could plausibly affect. Admit a new blocker during correction review only when the
+correction caused it or invalidated a conclusion within that boundary; do not admit unrelated
+defects outside the correction changes.
+
+Do not enter an open-ended correction loop after that bounded correction review:
+
+- If the correction review finds only mechanical cleanup (such as formatting, typos, lint fixes,
+  comments, or type annotations) that does not change behavior, architecture, or public
+  interfaces, apply the cleanup (using `--reason mechanical-cleanup` when moving from `delivery`
+  to `implementation`), re-validate, and commit without a second correction review.
+- If the correction review still reports a substantive blocker, stop and escalate the remaining
+  blocker, tradeoff, and options to me, or return to `planning` or `discovery` when the underlying
+  requirement or boundary is ambiguous.
+- Outside `--reason mechanical-cleanup`, a second return from `delivery` to `implementation` is
+  reserved for a substantial redesign or real defect that materially changes agreed behavior,
+  public interfaces, or architecture. The navigator warns on a second review return and blocks a
+  third return without my explicit authorization.
 
 ## Result
 

@@ -22,17 +22,27 @@ Review the complete work after its documents and records are up to date. Route p
   them.
 
 Use the displayed route before correcting earlier work. Keep work that is still correct and
-repeat checks or review affected by the correction.
+repeat checks affected by the correction. Limit normal review follow-up to one bounded correction
+review over the changes made to address initial findings; if that correction review finds only
+mechanical cleanup, move to `implementation` with `--reason mechanical-cleanup`, re-validate, and
+commit without another review round. If a substantive blocker remains, escalate to me or return
+to `planning` or `discovery` rather than looping. The navigator tracks review returns from
+`delivery` to `implementation`, warns on a second return, and blocks a third return without my
+explicit authorization (`--allow-review-return`). Use `--reason ticket-delivered` when moving to
+the next ticket in multi-ticket efforts, `--reason council` for council revisions, and
+`--reason pr-watch` for PR feedback or CI fixes; each resets the local review-return count for
+its new revision cycle.
 
 ## Commit and finish
 
-Commit after documentation is up to date, both required review axes pass, and validation covers
-the complete change. When I requested a council for this work, run the triggered `council`
-procedure after normal review passes and before committing; if council revisions change code,
-tests, or docs, run one bounded correction review over those changes before committing. Save
-agreed documents and update any existing work record when the active workflow has work-record
-guidance; do not create a new work record for a workflow that does not use one. Stay in delivery
-while a commit blocker remains.
+Commit after documentation is up to date, required review passes, and validation covers the
+complete change. When I requested a council for this work, run the triggered `council` procedure
+after normal review passes and before committing; if council revisions change code, tests, or
+docs, run one bounded correction review over those changes before committing. Save agreed
+documents and update any existing work record when the active workflow has work-record guidance;
+do not create a new work record for a workflow that does not use one. Do not commit while a
+blocker remains; if the bounded correction review still leaves a substantive blocker, escalate to
+me rather than looping.
 
 Apply the commit procedure to the entire working tree, including my pre-existing changes and
 unrelated completed work. Commit each completed result and check that the entire tree is clean

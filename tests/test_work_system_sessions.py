@@ -772,6 +772,9 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
             {"workflow": "missing"},
             {"substate": "missing"},
             {"record": 1},
+            {"delivery_returns": -1},
+            {"delivery_returns": True},
+            {"delivery_returns": "2"},
         ):
             with self.subTest(change=change):
                 value = {"workflow": "novel-work", "state": "planning", **change}
@@ -1029,6 +1032,227 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
             success=False,
         )
         self.assertEqual(self.path().read_bytes(), before)
+
+    def test_delivery_review_returns_warn_on_second_and_block_on_third(self) -> None:
+        self.run_nav("start", "fix")
+        self.run_nav("move", "fix", "discovery", "implementation")
+        self.run_nav("move", "fix", "implementation", "validation")
+        initial_delivery = self.run_nav("move", "fix", "validation", "delivery")
+        self.assertNotIn("delivery_returns", self.progress())
+        self.assertNotIn("Review pass:", initial_delivery)
+
+        first_return = self.run_nav("move", "fix", "delivery", "implementation")
+        self.assertEqual(self.progress()["delivery_returns"], 1)
+        self.assertNotIn("Warning:", first_return)
+        self.run_nav("move", "fix", "implementation", "validation")
+        correction_delivery = self.run_nav("move", "fix", "validation", "delivery")
+        self.assertIn("bounded correction review", correction_delivery)
+
+        second_return = self.run_nav("move", "fix", "delivery", "implementation")
+        self.assertEqual(self.progress()["delivery_returns"], 2)
+        self.assertIn("Warning:", second_return)
+        self.assertIn("review pedantry", second_return)
+        self.assertIn("third return", second_return.lower())
+        self.run_nav("move", "fix", "implementation", "validation")
+        third_delivery = self.run_nav("move", "fix", "validation", "delivery")
+        self.assertIn("2 returns from delivery", third_delivery)
+
+        before_block = self.path().read_bytes()
+        blocked = self.run_nav(
+            "move", "fix", "delivery", "implementation", success=False
+        )
+        self.assertIn("escalate", blocked.lower())
+        self.assertIn("--allow-review-return", blocked)
+        self.assertEqual(self.path().read_bytes(), before_block)
+
+        overridden = self.run_nav(
+            "move",
+            "fix",
+            "delivery",
+            "implementation",
+            "--allow-review-return",
+        )
+        self.assertEqual(self.progress()["delivery_returns"], 3)
+        self.assertIn("Warning:", overridden)
+
+    def test_delivery_mechanical_cleanup_avoids_pedantry_warning_and_keeps_block(
+        self,
+    ) -> None:
+        self.run_nav("start", "fix")
+        self.run_nav("move", "fix", "discovery", "implementation")
+        self.run_nav("move", "fix", "implementation", "validation")
+        self.run_nav("move", "fix", "validation", "delivery")
+
+        self.run_nav("move", "fix", "delivery", "implementation")
+        self.run_nav("move", "fix", "implementation", "validation")
+        self.run_nav("move", "fix", "validation", "delivery")
+
+        cleanup = self.run_nav(
+            "move",
+            "fix",
+            "delivery",
+            "implementation",
+            "--reason",
+            "mechanical-cleanup",
+        )
+        self.assertEqual(self.progress()["delivery_returns"], 2)
+        self.assertIn("Mechanical cleanup return", cleanup)
+        self.assertNotIn("review pedantry", cleanup)
+
+        self.run_nav("move", "fix", "implementation", "validation")
+        delivery = self.run_nav("move", "fix", "validation", "delivery")
+        self.assertIn("commit after validation", delivery)
+        self.assertIn("Do not start another correction review", delivery)
+
+        before_block = self.path().read_bytes()
+        blocked = self.run_nav(
+            "move",
+            "fix",
+            "delivery",
+            "implementation",
+            "--reason",
+            "mechanical-cleanup",
+            success=False,
+        )
+        self.assertIn("--allow-review-return", blocked)
+        self.assertEqual(self.path().read_bytes(), before_block)
+
+    def test_delivery_non_review_reasons_preserve_non_review_loops(
+        self,
+    ) -> None:
+        self.environment.pop("CODEX_THREAD_ID")
+        self.run_nav("start", "novel-work", "--conversation", "explicit")
+        self.run_nav(
+            "move",
+            "novel-work",
+            "planning",
+            "implementation",
+            "--conversation",
+            "explicit",
+        )
+        self.run_nav(
+            "move",
+            "novel-work",
+            "implementation",
+            "validation",
+            "--conversation",
+            "explicit",
+        )
+        delivery = self.run_nav(
+            "move",
+            "novel-work",
+            "validation",
+            "delivery",
+            "--conversation",
+            "explicit",
+        )
+        self.assertIn(
+            "move novel-work delivery implementation --reason ticket-delivered "
+            "--conversation explicit",
+            delivery,
+        )
+
+        def bounce_review(times: int) -> None:
+            for _ in range(times):
+                self.run_nav(
+                    "move",
+                    "novel-work",
+                    "delivery",
+                    "implementation",
+                    "--reason",
+                    "implementation-defect",
+                    "--conversation",
+                    "explicit",
+                )
+                self.run_nav(
+                    "move",
+                    "novel-work",
+                    "implementation",
+                    "validation",
+                    "--conversation",
+                    "explicit",
+                )
+                self.run_nav(
+                    "move",
+                    "novel-work",
+                    "validation",
+                    "delivery",
+                    "--conversation",
+                    "explicit",
+                )
+
+        for reason in ("ticket-delivered", "pr-watch", "council"):
+            with self.subTest(reason=reason):
+                bounce_review(2)
+                self.assertEqual(self.progress("explicit")["delivery_returns"], 2)
+                moved = self.run_nav(
+                    "move",
+                    "novel-work",
+                    "delivery",
+                    "implementation",
+                    "--reason",
+                    reason,
+                    "--conversation",
+                    "explicit",
+                )
+                self.assertNotIn("Warning:", moved)
+                self.assertNotIn("delivery_returns", self.progress("explicit"))
+                self.run_nav(
+                    "move",
+                    "novel-work",
+                    "implementation",
+                    "validation",
+                    "--conversation",
+                    "explicit",
+                )
+                fresh_delivery = self.run_nav(
+                    "move",
+                    "novel-work",
+                    "validation",
+                    "delivery",
+                    "--conversation",
+                    "explicit",
+                )
+                self.assertNotIn("Review pass:", fresh_delivery)
+
+        bounce_review(1)
+        self.assertEqual(self.progress("explicit")["delivery_returns"], 1)
+
+        saved = self.path("explicit").read_bytes()
+        self.run_nav(
+            "move",
+            "novel-work",
+            "delivery",
+            "implementation",
+            "--reason",
+            "bogus",
+            "--conversation",
+            "explicit",
+            success=False,
+        )
+        self.run_nav(
+            "move",
+            "novel-work",
+            "delivery",
+            "implementation",
+            "--reason",
+            "council",
+            "--allow-review-return",
+            "--conversation",
+            "explicit",
+            success=False,
+        )
+        self.run_nav(
+            "move",
+            "novel-work",
+            "delivery",
+            "validation",
+            "--allow-review-return",
+            "--conversation",
+            "explicit",
+            success=False,
+        )
+        self.assertEqual(self.path("explicit").read_bytes(), saved)
 
 
 if __name__ == "__main__":

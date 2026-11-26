@@ -7,6 +7,7 @@ import argparse
 import json
 import shlex
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
@@ -338,12 +339,18 @@ def render_routes(
     workflow_name: str,
     state_name: str,
     state: dict[str, object],
+    *,
+    command_builder: Callable[[str, str, str, str], str] | None = None,
 ) -> str:
     transitions = mapping(state.get("transitions"), f"{state_name} transitions")
     lines = ["## Available routes"]
     for reason, raw_destination in transitions.items():
         destination = text(raw_destination, f"{reason} destination")
-        command = destination_command(workflow_name, state_name, destination)
+        command = (
+            destination_command(workflow_name, state_name, destination)
+            if command_builder is None
+            else command_builder(workflow_name, state_name, destination, reason)
+        )
         lines.extend((f"- `{destination}` when `{reason}` applies.", f"  `{command}`"))
     return "\n".join(lines)
 

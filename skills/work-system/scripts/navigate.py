@@ -16,12 +16,28 @@ import project
 import sessions
 import settings as user_settings
 
+DELIVERY_EXTRA_REASONS: frozenset[str] = frozenset(
+    {"council", "pr-watch", "mechanical-cleanup"}
+)
+DELIVERY_RETURN_WARN_AT = 2
+DELIVERY_RETURN_BLOCK_AT = 3
+
 
 def nav_command(*arguments: str) -> str:
     return " ".join(
         shlex.quote(value)
         for value in ("python3", str(Path(__file__).resolve()), *arguments)
     )
+
+
+def route_command(
+    workflow_name: str, state_name: str, destination: str, reason: str
+) -> str:
+    if state_name == "delivery" and reason == "ticket-delivered":
+        return nav_command(
+            "move", workflow_name, state_name, destination, "--reason", reason
+        )
+    return nav_command("move", workflow_name, state_name, destination)
 
 
 def bind_commands(output: str, conversation: str | None) -> str:
@@ -238,6 +254,24 @@ def render_state(
                 f"  Enter with `{nav_command('substate', 'enter', substate.name)}`"
             )
     if session:
+        if state_name == "delivery" and session.delivery_returns > 0:
+            if session.delivery_returns == 1:
+                sections.append(
+                    "Review pass: bounded correction review (1 return from delivery "
+                    "already used; keep review bounded to the correction changes and "
+                    "do not start another loop for non-substantive findings, or "
+                    "proceed to commit after validation if this return was "
+                    "mechanical cleanup after a completed correction review)."
+                )
+            else:
+                sections.append(
+                    f"Review pass: {session.delivery_returns} returns from delivery "
+                    "already used. Do not start another correction review; proceed "
+                    "to commit after validation if this return was mechanical "
+                    "cleanup, or escalate to the user if a substantive blocker "
+                    "remains (another review return from delivery will be blocked "
+                    "without explicit user authorization)."
+                )
         if session.record:
             sections.append(f"Read the work record before continuing: {session.record}")
         if session.substate:
@@ -259,7 +293,7 @@ def render_state(
         (
             "## Resume",
             f"Continue this state with `{resume}`",
-            core.render_routes(name, state_name, state),
+            core.render_routes(name, state_name, state, command_builder=route_command),
         )
     )
     return bind_commands("\n\n".join(sections), conversation)
@@ -433,6 +467,8 @@ def build_parser() -> argparse.ArgumentParser:
             item.add_argument("state")
             if name == "move":
                 item.add_argument("destination")
+                item.add_argument("--reason")
+                item.add_argument("--allow-review-return", action="store_true")
             elif name == "procedure":
                 item.add_argument("procedure")
             else:
@@ -626,6 +662,7 @@ def run_saved(
     project_data: dict[str, object] | None,
 ) -> str:
     left_substate: str | None = None
+    move_warning: str | None = None
     with sessions.locked_store(args.conversation) as store:
         session = store.load()
         if args.command == "start":
@@ -716,23 +753,89 @@ def run_saved(
                     "Leave the active substate before moving to another state."
                 )
             source = core.state_for(workflow, args.state)
+            transitions = core.mapping(source.get("transitions"), "transitions")
             destination = args.destination
-            if (
-                destination
-                not in core.mapping(source.get("transitions"), "transitions").values()
-            ):
+            if destination not in transitions.values():
                 raise core.NavigationError(
                     f"Cannot move from {args.workflow}.{args.state} to {destination}."
+                )
+            is_delivery_impl = (
+                args.state == "delivery" and destination == "implementation"
+            )
+            reason = args.reason
+            if reason is not None:
+                valid_reasons = {
+                    key for key, value in transitions.items() if value == destination
+                }
+                if is_delivery_impl:
+                    valid_reasons |= DELIVERY_EXTRA_REASONS
+                if reason not in valid_reasons:
+                    allowed = ", ".join(sorted(valid_reasons))
+                    raise core.NavigationError(
+                        f"Invalid reason {reason!r} for {args.workflow}.{args.state} "
+                        f"-> {destination}. Valid reasons: {allowed}."
+                    )
+            is_counted_return = is_delivery_impl and reason in {
+                None,
+                "implementation-defect",
+                "mechanical-cleanup",
+            }
+            if args.allow_review_return and not is_counted_return:
+                raise core.NavigationError(
+                    "--allow-review-return applies only when returning from delivery "
+                    "to implementation for a review defect or mechanical cleanup."
                 )
             if destination == "complete":
                 if store.path.exists():
                     store.clear()
                 return f"Workflow complete: {session.workflow}"
-            session.workflow, session.state = (
+            next_workflow, next_state = (
                 destination.split(".", 1)
                 if "." in destination
                 else (args.workflow, destination)
             )
+            if is_counted_return:
+                next_returns = session.delivery_returns + 1
+                if (
+                    next_returns >= DELIVERY_RETURN_BLOCK_AT
+                    and not args.allow_review_return
+                ):
+                    raise core.NavigationError(
+                        f"Refusing review return {next_returns} from delivery to "
+                        "implementation. Repeated returns from delivery indicate an "
+                        "unbounded review loop. Stop and escalate the remaining "
+                        "blocker or tradeoff to the user (or return to planning or "
+                        "discovery to narrow requirements). Pass "
+                        "--allow-review-return only after the user explicitly "
+                        "authorizes another return."
+                    )
+                session.delivery_returns = next_returns
+                if next_returns >= DELIVERY_RETURN_BLOCK_AT:
+                    move_warning = (
+                        f"Warning: Review return {next_returns} from delivery to "
+                        "implementation allowed via --allow-review-return. Keep "
+                        "changes tightly scoped to the user-authorized defect."
+                    )
+                elif reason == "mechanical-cleanup":
+                    move_warning = (
+                        "Mechanical cleanup return: apply only non-behavioral "
+                        "cleanup (formatting, typos, lint, comments, or type "
+                        "annotations), re-validate, and commit without a second "
+                        "correction review."
+                    )
+                elif next_returns == DELIVERY_RETURN_WARN_AT:
+                    move_warning = (
+                        "Warning: Review return 2 from delivery to implementation. "
+                        "Returning from delivery a second time looks like review "
+                        "pedantry or a review loop and is a dangerous transition. "
+                        "Continue only for a substantial redesign or real defect, "
+                        "and do not chase speculative edge cases. A third return "
+                        "from delivery will be blocked unless the user explicitly "
+                        "authorizes it."
+                    )
+            elif is_delivery_impl or next_workflow != args.workflow:
+                session.delivery_returns = 0
+            session.workflow, session.state = next_workflow, next_state
         elif session is None:
             if args.command == "resume":
                 return (
@@ -791,6 +894,8 @@ def run_saved(
         )
         if args.command != "resume":
             store.save(session)
+        if move_warning:
+            output = f"{move_warning}\n\n{output}"
         if left_substate and session.record:
             output += (
                 f"\n\n{left_substate} has ended. Update {session.record} with the "

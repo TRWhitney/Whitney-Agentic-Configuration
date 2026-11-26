@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import cast
 from urllib.parse import urlparse
 
 import navigation as core
@@ -25,6 +26,7 @@ class Session:
     state: str
     substate: str | None = None
     record: str | None = None
+    delivery_returns: int = 0
 
 
 def conversation_id(identifier: str | None) -> str:
@@ -130,6 +132,7 @@ class Store:
                 "state",
                 "substate",
                 "record",
+                "delivery_returns",
                 "commits",
             }:
                 raise ValueError("unexpected navigation fields")
@@ -142,6 +145,14 @@ class Store:
                     name in {"workflow", "state"} or raw[name] is not None
                 ):
                     core.text(raw[name], name)
+            if "delivery_returns" in raw:
+                returns = raw["delivery_returns"]
+                if (
+                    isinstance(returns, bool)
+                    or not isinstance(returns, int)
+                    or returns < 0
+                ):
+                    raise ValueError("delivery_returns must be a non-negative integer")
             record = raw.get("record")
             if (
                 isinstance(record, str)
@@ -182,6 +193,7 @@ class Store:
             record=None
             if raw.get("record") is None
             else core.text(raw["record"], "record"),
+            delivery_returns=cast(int, raw.get("delivery_returns", 0)),
         )
 
     def commits(self, repository: str) -> list[str]:
@@ -221,7 +233,9 @@ class Store:
 
     def save(self, session: Session) -> None:
         raw: dict[str, object] = {
-            key: value for key, value in asdict(session).items() if value is not None
+            key: value
+            for key, value in asdict(session).items()
+            if value is not None and not (key == "delivery_returns" and value == 0)
         }
         commits = self._read().get("commits")
         if commits:

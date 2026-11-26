@@ -39,8 +39,10 @@ Inspect all open comments, reviews, and threads on the current head before makin
 - Batch confirmed fixes for the current head into one clean pass rather than pushing a separate
   commit per comment.
 - To make repository edits, leave `pr-watch` first: take planning document edits to `planning`,
-  code or test fixes to `implementation`, and outdated evidence to `validation`. Repeat affected
-  checks and required review, commit, push to the same PR, and re-enter `pr-watch`.
+  code or test fixes to `implementation` (passing `--reason pr-watch` when moving from `delivery`
+  to `implementation` to reset the local review-return count for the new PR revision), and
+  outdated evidence to `validation`. Repeat affected checks and required review, commit, push to
+  the same PR, and re-enter `pr-watch`.
 - Reply clearly on each addressed or declined comment, naming the fix and commit SHA or explaining
   why an incorrect or out-of-scope suggestion was not applied. Follow repository thread-resolution
   conventions; do not unilaterally resolve disputed human review threads.
@@ -50,8 +52,9 @@ Inspect all open comments, reviews, and threads on the current head before makin
 Read failing check logs before editing code or rerunning checks, and classify the failure:
 
 - **PR regression:** The log shows a failure caused by this branch's code, tests, lint, or types.
-  Reproduce locally, leave `pr-watch`, fix through `implementation -> validation -> delivery`,
-  commit, push, and re-enter `pr-watch`.
+  Reproduce locally, leave `pr-watch`, fix through `implementation -> validation -> delivery`
+  (passing `--reason pr-watch` on the `delivery` to `implementation` move), commit, push, and
+  re-enter `pr-watch`.
 - **Base drift or merge conflict:** The branch conflicts with its base or depends on stale base
   state. Inspect base branch health, merge the updated base cleanly (or rebase and push with
   `--force-with-lease` when repository convention requires linear history), and revalidate locally
