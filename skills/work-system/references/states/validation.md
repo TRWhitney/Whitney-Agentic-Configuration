@@ -1,8 +1,9 @@
 # Validation State
 
 Check the completed work against the agreed requirements and look for regressions. Select and
-run checks, inspect their results, and record conclusions here. Return to earlier states to
-change requirements, production code, or tests.
+run checks, inspect their results, and record conclusions here. Do not launch independent review
+from validation; move to `delivery` first so the navigator loads the `review` procedure. Return
+to earlier states to change requirements, production code, or tests.
 
 ## Define the evidence
 
@@ -15,9 +16,10 @@ Do not invent criteria or reinterpret a check to fit the result. Route incomplet
 contradictory, or infeasible intent to the earliest available state that can resolve it.
 
 Choose a command or interaction that directly tests each requirement. Generate captures in
-temporary directories outside the checkout. Delete them after inspection and required review, or
-after any diagnosis or retry that still needs them. Use configured repository commands. Choose
-checks for the changed code, its dependencies, and risk:
+temporary directories outside the checkout. Keep captures needed for upcoming review in
+`delivery`; delete other temporary outputs once diagnosis, inspection, or retry no longer needs
+them. Use configured repository commands. Choose checks for the changed code, its dependencies,
+and risk:
 
 - formatting with no drift;
 - every configured linter with no findings;
@@ -93,12 +95,14 @@ only when the correction cannot affect them.
 ## Record current evidence
 
 Record exact commands, concise outcomes, failures, limitations, inspected flows, and visual
-observations in the existing record. Keep reusable checks. Give reviewers temporary evidence
-paths when needed. Describe the results before deleting the captures.
-Delete screenshots, logs, traces, per-run JSON, and other raw outputs after inspection and
-required review, before delivery, unless I explicitly asked to keep them. Delete these files
-even if Git ignores them. Avoid capturing secrets and redact sensitive values shared for inspection
-or review.
+observations in the existing record. Keep reusable checks. Keep temporary captures needed for
+independent review in `delivery` and record their outside-checkout paths so `delivery` can supply
+them to reviewers; do not start review in validation. Describe the results before deleting
+captures that are no longer needed for diagnosis, inspection, or `delivery` review.
+Delete remaining screenshots, logs, traces, per-run JSON, and other raw outputs in `delivery`
+after required review finishes and before committing, unless I explicitly asked to keep them.
+Delete these files even if Git ignores them. Avoid capturing secrets and redact sensitive values
+shared for inspection or review.
 
 When behavior, tests, tooling, dependencies, or the environment change, invalidate affected
 evidence and rerun the affected checks and their dependent checks.

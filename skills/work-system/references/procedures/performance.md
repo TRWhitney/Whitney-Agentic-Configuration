@@ -74,7 +74,7 @@ rather than stacking unmeasured edits:
 - **Log multi-attempt runs outside the checkout:** Record each attempt in a temporary log outside
   the repository checkout with the attempt number, single hypothesis, correctness check, metric
   and delta against the current accepted baseline, and `keep` or `revert` verdict. Before
-  delivery, distill the attempts into a compact results table in the report or work record and
+  committing, distill the attempts into a compact results table in the report or work record and
   delete the temporary log under the existing evidence retention rules. Single-attempt changes
   that meet the goal on the first try do not need an external attempt log.
 - **Stop explicitly:** Stop when the agreed performance goal is met, an explicit attempt or time

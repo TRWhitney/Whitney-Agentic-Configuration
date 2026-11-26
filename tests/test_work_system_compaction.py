@@ -283,6 +283,36 @@ class CompactionRecoveryTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(target.read_text(), "{invalid")
 
+    def test_recovery_context_marks_restored_state_authoritative_over_summary(
+        self,
+    ) -> None:
+        record = self.project / "status.md"
+        record.write_text("Validation pending.\n")
+        self.environment.update(
+            CODEX_HOME=str(self.home),
+            CODEX_THREAD_ID="codex-validation-compact",
+        )
+        adopted = self.command(
+            "navigate.py",
+            "adopt",
+            "novel-work",
+            "validation",
+            "--record",
+            str(record),
+        )
+        self.assertEqual(adopted.returncode, 0, adopted.stderr)
+
+        output = self.recover("codex", "codex-validation-compact")
+        context = output["hookSpecificOutput"]
+        assert isinstance(context, dict)
+        text = str(context["additionalContext"])
+        self.assertIn("# Validation State", text)
+        self.assertNotIn("# Review Procedure", text)
+        lowered = text.lower()
+        self.assertIn("compaction summary", lowered)
+        self.assertIn("authoritative", lowered)
+        self.assertIn("another state", lowered)
+
 
 if __name__ == "__main__":
     unittest.main()

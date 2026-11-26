@@ -80,7 +80,7 @@ findings, and complete run instructions. Link the runnable source. Keep that sou
 repository, separate from production use.
 
 Keep useful comparisons and rejection reasons in the existing notes. Delete temporary captures
-after inspection and required review, before delivery. Save raw captures only if I explicitly
+after inspection and required review, before committing. Save raw captures only if I explicitly
 request them. Keeping runnable source does not require archiving
 screenshots, logs, duplicate packages, or per-run outputs.
 

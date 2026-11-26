@@ -73,7 +73,7 @@ installing unused toolchains.
 Once approved changes are implemented, run every configured check end-to-end in `validation`.
 Prove each newly added static check, linter, type check, SCA rule, or boundary gate actually
 catches a deliberate temporary violation, then remove the probe and re-verify a clean pass before
-delivery.
+moving to `delivery`.
 
 ## Result
 

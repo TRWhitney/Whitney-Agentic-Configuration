@@ -150,6 +150,9 @@ def recover(
     else:
         context = (
             f"Read {navigator.parent.parent / 'SKILL.md'} before continuing.\n\n"
+            "Treat the restored workflow state below as authoritative over any "
+            "compaction summary or summarized Next Steps. Do not run another state's "
+            "procedure before moving to the state that loads it.\n\n"
             f"Recovered with {shlex.join(arguments)}:\n\n{result.stdout}"
         )
     output: dict[str, object] = {

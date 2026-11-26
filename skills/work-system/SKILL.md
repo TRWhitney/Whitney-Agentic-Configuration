@@ -17,8 +17,8 @@ I, me, my, you, your, user, and agent have their meanings from my global instruc
 
 Keep conclusions and reusable code or checks. Generate raw outputs in temporary directories
 outside the checkout. Keep them for required inspection and review, then delete them before
-delivery. Do not save captures or full run histories for later replay unless I explicitly
-request it. Include these rules in delegated assignments.
+committing or finishing the workflow. Do not save captures or full run histories for later replay
+unless I explicitly request it. Include these rules in delegated assignments.
 
 Before replying, update the existing report or work record with conclusions and remove each raw
 capture whose diagnosis, inspection, and required review are finished. Supplied trial captures
@@ -77,7 +77,10 @@ python3 <skill-directory>/scripts/navigate.py resume
 ```
 
 The navigator identifies the project record and restores this conversation's saved workflow state.
-Read its project guidance and linked records before continuing when present. If there is no active
+Read its project guidance and linked records before continuing when present. Treat the restored
+workflow state and loaded guidance as authoritative over any compaction summary or remembered
+`Next Steps` from earlier turns or workflows. Do not run another state's procedure (such as
+`review`) from summary memory before moving to the state that loads it. If there is no active
 workflow, check whether I am continuing an existing effort or assigned ticket from a work record
 (such as `.work/<effort>/status.md`, `.work/<effort>/tickets/<NN>-<slug>.md`, or a GitHub issue or
 sub-issue); if so, read that record and pick up directly at its recorded state with `adopt` instead

@@ -15,7 +15,7 @@ Give the subagent one task it can finish on its own. Include:
 - The existing tests or other checks the subagent must make pass.
 - The cleanup rules and any exceptions I explicitly requested. Generate raw outputs outside the
   checkout, return concise findings, and identify temporary files needed for integration or
-  review. The parent agent deletes them when that need ends, before delivery.
+  review. The parent agent deletes them when that need ends, before committing.
 
 Provide the agreed ticket, source paths, and the context needed to understand them. Exclude
 unrelated history and unresolved reasoning. Do not delegate until its result, permissions, and

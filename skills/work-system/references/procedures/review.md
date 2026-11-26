@@ -29,16 +29,18 @@ Perform one complete review of the accepted outcome. Do not dispatch another com
 merely because the first review found a blocker.
 
 For the initial complete review, prefer separate fresh-context subagents for the intent and
-engineering axes when available. When the navigator supplies an `Agent routing (review)` section,
-follow its rules for each axis (using pinned profiles, exact-model dispatch, and usage-limit
-fallback warnings for configured axes, and its `prefer_cross_family` guidance for unpinned axes).
-Otherwise, when the harness provides another model family or provider, prefer it for independent
-review over the model family that implemented the work; otherwise use a fresh-context subagent of
-the current provider. One fresh reviewer may cover both for a genuinely small, low-risk change if
-it reports each axis separately. Assign the comment axis to its own fresh-context subagent. Assign
-the simplification axis to its own fresh-context subagent whenever the change includes code or
-tests. If fresh contexts are unavailable, perform the reviews yourself and do not claim
-independent review.
+engineering axes when available. One fresh reviewer may cover the intent and engineering axes
+together only for a genuinely small, low-risk change when `intent` and `engineering` do not have
+distinct pinned routes, and only if it reports each axis separately. Always assign the comment
+axis to its own fresh-context subagent, and always assign the simplification axis to its own
+fresh-context subagent whenever the change includes code or tests. Never combine the comment or
+simplification axes with each other or with any other axis during an initial complete review.
+When the navigator supplies an `Agent routing (review)` section, follow its rules for each axis
+(using pinned profiles, exact-model dispatch, and usage-limit fallback warnings for configured
+axes, and its `prefer_cross_family` guidance for unpinned axes). Otherwise, when the harness
+provides another model family or provider, prefer it for independent review over the model family
+that implemented the work; otherwise use a fresh-context subagent of the current provider. If
+fresh contexts are unavailable, perform the reviews yourself and do not claim independent review.
 
 For a correction review, run a single bounded pass covering only the axes relevant to the
 correction: the axes that had admitted blockers (or, for a post-council bounded correction review
@@ -133,7 +135,7 @@ Do not enter an open-ended correction loop after that bounded correction review:
 
 Return concise findings for the owning record. Do not retain reviewer transcripts, evidence
 manifests, or elaborate review records. The parent agent deletes temporary captures after
-required review and before delivery.
+required review and before committing.
 
 Include the reviewed outcome, the axes reviewed, whether each review was independent, and a pass
 or fail for each axis. Include each blocking finding with its evidence, impact, and
