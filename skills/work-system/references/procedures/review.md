@@ -111,25 +111,29 @@ Fix confirmed bugs that contradict the accepted requirements, including bugs out
 the current change.
 
 Do not modify the work while reviewing it. An admitted blocking finding makes the review fail.
-After fixing admitted blockers from the initial review and re-validating, run one bounded
-correction review over the admitted findings, the correction changes, and conclusions those
-changes could plausibly affect. Admit a new blocker during correction review only when the
-correction caused it or invalidated a conclusion within that boundary; do not admit unrelated
-defects outside the correction changes.
+After fixing admitted blockers and re-validating, run a bounded correction review over the
+admitted findings, the correction changes, and conclusions those changes could plausibly affect.
+Admit a new blocker during correction review only when the correction caused it or invalidated a
+conclusion within that boundary; do not admit unrelated defects outside the correction changes.
 
-Do not enter an open-ended correction loop after that bounded correction review:
+Do not enter an open-ended correction loop:
 
-- If the correction review finds only mechanical cleanup (such as formatting, typos, lint fixes,
+- If a correction review finds only mechanical cleanup (such as formatting, typos, lint fixes,
   comments, or type annotations) that does not change behavior, architecture, or public
   interfaces, apply the cleanup (using `--reason mechanical-cleanup` when moving from `delivery`
-  to `implementation`), re-validate, and commit without a second correction review.
-- If the correction review still reports a substantive blocker, stop and escalate the remaining
-  blocker, tradeoff, and options to me, or return to `planning` or `discovery` when the underlying
-  requirement or boundary is ambiguous.
-- Outside `--reason mechanical-cleanup`, a second return from `delivery` to `implementation` is
+  to `implementation`), re-validate, and commit without another correction review.
+- If the first bounded correction review still reports a blocker, evaluate whether the reviews are
+  pushing pedantic or speculative changes instead of real defects before returning to
+  `implementation` a second time; continue only for real defects within the correction boundary,
+  followed by one more bounded correction review.
+- Outside `--reason mechanical-cleanup`, a third return from `delivery` to `implementation` is
   reserved for a substantial redesign or real defect that materially changes agreed behavior,
-  public interfaces, or architecture. The navigator warns on a second review return and blocks a
-  third return without my explicit authorization.
+  public interfaces, or architecture; otherwise stop and ask me about the remaining blocker,
+  tradeoff, and options, or return to `planning` or `discovery` when the underlying requirement or
+  boundary is ambiguous.
+- The navigator prompts a pedantry check on a second review return, gives a strong warning to stop
+  and ask on a third return, and blocks a fourth return without my explicit authorization
+  (`--allow-review-return`).
 
 ## Result
 

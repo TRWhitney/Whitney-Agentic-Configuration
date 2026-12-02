@@ -1033,7 +1033,9 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
         )
         self.assertEqual(self.path().read_bytes(), before)
 
-    def test_delivery_review_returns_warn_on_second_and_block_on_third(self) -> None:
+    def test_delivery_review_returns_escalate_across_second_third_and_fourth(
+        self,
+    ) -> None:
         self.run_nav("start", "fix")
         self.run_nav("move", "fix", "discovery", "implementation")
         self.run_nav("move", "fix", "implementation", "validation")
@@ -1043,19 +1045,42 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
 
         first_return = self.run_nav("move", "fix", "delivery", "implementation")
         self.assertEqual(self.progress()["delivery_returns"], 1)
+        self.assertNotIn("Note:", first_return)
         self.assertNotIn("Warning:", first_return)
         self.run_nav("move", "fix", "implementation", "validation")
-        correction_delivery = self.run_nav("move", "fix", "validation", "delivery")
-        self.assertIn("bounded correction review", correction_delivery)
+        first_correction_delivery = self.run_nav(
+            "move", "fix", "validation", "delivery"
+        )
+        self.assertIn("bounded correction review", first_correction_delivery)
+        self.assertIn("1 return from delivery", first_correction_delivery)
 
         second_return = self.run_nav("move", "fix", "delivery", "implementation")
         self.assertEqual(self.progress()["delivery_returns"], 2)
-        self.assertIn("Warning:", second_return)
-        self.assertIn("review pedantry", second_return)
+        self.assertIn("Note:", second_return)
+        self.assertNotIn("Warning:", second_return)
+        self.assertIn("pedantic", second_return.lower())
         self.assertIn("third return", second_return.lower())
         self.run_nav("move", "fix", "implementation", "validation")
-        third_delivery = self.run_nav("move", "fix", "validation", "delivery")
-        self.assertIn("2 returns from delivery", third_delivery)
+        second_correction_delivery = self.run_nav(
+            "move", "fix", "validation", "delivery"
+        )
+        self.assertIn("bounded correction review", second_correction_delivery)
+        self.assertIn("2 returns from delivery", second_correction_delivery)
+        self.assertNotIn("will be blocked", second_correction_delivery)
+
+        third_return = self.run_nav("move", "fix", "delivery", "implementation")
+        self.assertEqual(self.progress()["delivery_returns"], 3)
+        self.assertIn("Warning:", third_return)
+        self.assertIn("review pedantry", third_return)
+        self.assertIn("stop and ask", third_return.lower())
+        self.assertIn("fourth return", third_return.lower())
+        self.run_nav("move", "fix", "implementation", "validation")
+        fourth_delivery = self.run_nav("move", "fix", "validation", "delivery")
+        self.assertIn("3 returns from delivery", fourth_delivery)
+        self.assertIn("final bounded correction review", fourth_delivery)
+        self.assertIn("stop and ask", fourth_delivery.lower())
+        self.assertIn("will be blocked", fourth_delivery)
+        self.assertNotIn("Do not start another correction review", fourth_delivery)
 
         before_block = self.path().read_bytes()
         blocked = self.run_nav(
@@ -1072,10 +1097,15 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
             "implementation",
             "--allow-review-return",
         )
-        self.assertEqual(self.progress()["delivery_returns"], 3)
+        self.assertEqual(self.progress()["delivery_returns"], 4)
         self.assertIn("Warning:", overridden)
+        self.run_nav("move", "fix", "implementation", "validation")
+        fifth_delivery = self.run_nav("move", "fix", "validation", "delivery")
+        self.assertIn("4 returns from delivery", fifth_delivery)
+        self.assertIn("final bounded correction review", fifth_delivery)
+        self.assertNotIn("Do not start another correction review", fifth_delivery)
 
-    def test_delivery_mechanical_cleanup_avoids_pedantry_warning_and_keeps_block(
+    def test_delivery_mechanical_cleanup_avoids_pedantry_warnings_and_keeps_block(
         self,
     ) -> None:
         self.run_nav("start", "fix")
@@ -1087,7 +1117,7 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
         self.run_nav("move", "fix", "implementation", "validation")
         self.run_nav("move", "fix", "validation", "delivery")
 
-        cleanup = self.run_nav(
+        first_cleanup = self.run_nav(
             "move",
             "fix",
             "delivery",
@@ -1096,13 +1126,34 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
             "mechanical-cleanup",
         )
         self.assertEqual(self.progress()["delivery_returns"], 2)
-        self.assertIn("Mechanical cleanup return", cleanup)
-        self.assertNotIn("review pedantry", cleanup)
+        self.assertIn("Mechanical cleanup return", first_cleanup)
+        self.assertNotIn("Note:", first_cleanup)
+        self.assertNotIn("Warning:", first_cleanup)
+        self.assertNotIn("pedantic", first_cleanup.lower())
 
         self.run_nav("move", "fix", "implementation", "validation")
-        delivery = self.run_nav("move", "fix", "validation", "delivery")
-        self.assertIn("commit after validation", delivery)
-        self.assertIn("Do not start another correction review", delivery)
+        second_delivery = self.run_nav("move", "fix", "validation", "delivery")
+        self.assertIn("commit after validation", second_delivery)
+
+        second_cleanup = self.run_nav(
+            "move",
+            "fix",
+            "delivery",
+            "implementation",
+            "--reason",
+            "mechanical-cleanup",
+        )
+        self.assertEqual(self.progress()["delivery_returns"], 3)
+        self.assertIn("Mechanical cleanup return", second_cleanup)
+        self.assertNotIn("Warning:", second_cleanup)
+        self.assertNotIn("review pedantry", second_cleanup)
+
+        self.run_nav("move", "fix", "implementation", "validation")
+        third_delivery = self.run_nav("move", "fix", "validation", "delivery")
+        self.assertIn(
+            "commit after validation without another correction review",
+            third_delivery,
+        )
 
         before_block = self.path().read_bytes()
         blocked = self.run_nav(
@@ -1183,8 +1234,8 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
 
         for reason in ("ticket-delivered", "pr-watch", "council"):
             with self.subTest(reason=reason):
-                bounce_review(2)
-                self.assertEqual(self.progress("explicit")["delivery_returns"], 2)
+                bounce_review(3)
+                self.assertEqual(self.progress("explicit")["delivery_returns"], 3)
                 moved = self.run_nav(
                     "move",
                     "novel-work",
@@ -1195,6 +1246,7 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
                     "--conversation",
                     "explicit",
                 )
+                self.assertNotIn("Note:", moved)
                 self.assertNotIn("Warning:", moved)
                 self.assertNotIn("delivery_returns", self.progress("explicit"))
                 self.run_nav(

@@ -19,8 +19,9 @@ import settings as user_settings
 DELIVERY_EXTRA_REASONS: frozenset[str] = frozenset(
     {"council", "pr-watch", "mechanical-cleanup"}
 )
-DELIVERY_RETURN_WARN_AT = 2
-DELIVERY_RETURN_BLOCK_AT = 3
+DELIVERY_RETURN_SOFT_WARN_AT = 2
+DELIVERY_RETURN_STRONG_WARN_AT = 3
+DELIVERY_RETURN_BLOCK_AT = 4
 
 
 def nav_command(*arguments: str) -> str:
@@ -255,22 +256,32 @@ def render_state(
             )
     if session:
         if state_name == "delivery" and session.delivery_returns > 0:
-            if session.delivery_returns == 1:
+            if session.delivery_returns < DELIVERY_RETURN_SOFT_WARN_AT:
                 sections.append(
                     "Review pass: bounded correction review (1 return from delivery "
                     "already used; keep review bounded to the correction changes and "
-                    "do not start another loop for non-substantive findings, or "
+                    "avoid starting another loop for non-substantive findings, or "
                     "proceed to commit after validation if this return was "
                     "mechanical cleanup after a completed correction review)."
+                )
+            elif session.delivery_returns < DELIVERY_RETURN_STRONG_WARN_AT:
+                sections.append(
+                    "Review pass: bounded correction review "
+                    f"({session.delivery_returns} returns from delivery already used; "
+                    "keep review bounded to the correction changes and evaluate "
+                    "whether remaining findings are real defects or pedantic changes, "
+                    "or proceed to commit after validation if this return was "
+                    "mechanical cleanup)."
                 )
             else:
                 sections.append(
                     f"Review pass: {session.delivery_returns} returns from delivery "
-                    "already used. Do not start another correction review; proceed "
-                    "to commit after validation if this return was mechanical "
-                    "cleanup, or escalate to the user if a substantive blocker "
-                    "remains (another review return from delivery will be blocked "
-                    "without explicit user authorization)."
+                    "already used. Proceed to commit after validation without "
+                    "another correction review if this return was mechanical "
+                    "cleanup; otherwise run a final bounded correction review over "
+                    "the correction changes and stop and ask the user if a "
+                    "substantive blocker remains (another review return from "
+                    "delivery will be blocked without explicit user authorization)."
                 )
         if session.record:
             sections.append(f"Read the work record before continuing: {session.record}")
@@ -820,18 +831,27 @@ def run_saved(
                     move_warning = (
                         "Mechanical cleanup return: apply only non-behavioral "
                         "cleanup (formatting, typos, lint, comments, or type "
-                        "annotations), re-validate, and commit without a second "
+                        "annotations), re-validate, and commit without another "
                         "correction review."
                     )
-                elif next_returns == DELIVERY_RETURN_WARN_AT:
+                elif next_returns == DELIVERY_RETURN_STRONG_WARN_AT:
                     move_warning = (
-                        "Warning: Review return 2 from delivery to implementation. "
-                        "Returning from delivery a second time looks like review "
+                        "Warning: Review return 3 from delivery to implementation. "
+                        "Returning from delivery a third time looks like review "
                         "pedantry or a review loop and is a dangerous transition. "
-                        "Continue only for a substantial redesign or real defect, "
-                        "and do not chase speculative edge cases. A third return "
-                        "from delivery will be blocked unless the user explicitly "
-                        "authorizes it."
+                        "Stop and ask the user before continuing unless this is a "
+                        "substantial redesign or real defect, and do not chase "
+                        "speculative edge cases. A fourth return from delivery will "
+                        "be blocked unless the user explicitly authorizes it."
+                    )
+                elif next_returns == DELIVERY_RETURN_SOFT_WARN_AT:
+                    move_warning = (
+                        "Note: Review return 2 from delivery to implementation. "
+                        "Evaluate whether the reviews are pushing pedantic or "
+                        "speculative changes instead of real defects before "
+                        "implementing further edits. Keep changes tightly scoped to "
+                        "real defects; a third return from delivery will trigger a "
+                        "strong warning to stop and ask the user."
                     )
             elif is_delivery_impl or next_workflow != args.workflow:
                 session.delivery_returns = 0
