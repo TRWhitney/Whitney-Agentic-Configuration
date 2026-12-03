@@ -56,5 +56,12 @@
       "discovery",
       "planning"
     ]
+  },
+  "visual-verification": {
+    "status": "triggered",
+    "cue": "Use for GUI or rendered visual changes requiring direct visual and structural inspection.",
+    "states": [
+      "validation"
+    ]
   }
 }

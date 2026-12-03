@@ -37,46 +37,10 @@ After failed GitHub reads, state what to retry or how to restore access.
 
 ## Records
 
-Keep shared project agreements and release plans in repository documentation. Link them from
-effort and feature issues without copying their requirements. Project-wide questions stay in
-those shared documents; feature questions keep the issue ownership described below.
-
-Use one parent issue for the effort's specification and status. Each feature has one combined
-research-and-planning issue containing its questions, investigations, requirements, and agreed
-design. For a single-feature effort, the parent may serve as that feature issue. For a
-multi-feature effort, use feature sub-issues. Reuse the existing issue for that work. A tweak or
-fix uses one issue for its work, reusing an existing issue when available rather than creating
-another planning issue for an existing feature.
-
-Create the feature issue if it does not exist, and save unresolved questions there before replying.
-
-Decompose actual implementation into logical units of work, each with its own useful
-deliverable, acceptance checks, and genuine dependencies. Store these implementation tickets as
-sub-issues of the effort. One feature may need several implementation tickets. Use native
-dependencies for genuine blockers. Do not create `.work/` or repository copies of these tracking
-records.
-
-Before creating any issue, check existing records for this work, including any parent, related
-open and closed issues, their discussions, and linked planning maps or specifications. Extend
-the existing design issue or ticket when the subject belongs to its feature. Reopen a resolved
-feature-planning issue if its design becomes unsettled again; do not create a successor for each
-refinement. Only a distinct feature qualifies for a separate research-and-planning issue. A
-question, detailed requirement, architecture concern, method, evidence requirement, or context
-limit within a feature does not. State the distinct feature in a new planning issue's body and
-why it does not belong in existing feature issues. For a new implementation issue, state its
-logical delivery unit and check for another ticket already covering that work. The feature-only
-rule for planning does not restrict implementation decomposition.
-
-When requirements settle and before a planning handoff, check for overlapping records. Move
-useful questions, agreed answers, reasons, and source links into the existing design issue,
-ticket, or linked specification. Do not copy every conversational step. Update map links, native
-blockers, and dependent accepted sources, then close superseded issues with a replacement link.
-Reuse an existing record where possible; consolidation does not require another maintenance
-issue. Changing nesting or closing issues alone is not consolidation.
-
-Keep planning maps, research reports, and prototype notes in repository documentation. Link that
-documentation from the issues that use it. Use the shared wayfinding format for the map and
-decision records, with issue URLs or section links for their owners.
+A tweak or fix uses one GitHub issue for its work, reusing an existing open or related issue
+when available. Before creating an issue, check existing records and discussions for this work
+so you do not duplicate an existing ticket. Do not create `.work/` or repository copies of
+tracking records.
 
 Read issue bodies, comments, dependencies, and linked PRs before updating work. Link accepted
 documentation and executable sources at published revisions when available. Use system temporary
@@ -85,50 +49,16 @@ files for command input and remove them after use.
 When using `gh`, use `--body-file` for multiline writes. Save returned URLs and check created
 records. After an uncertain response, look for the record before retrying creation.
 
-## Finish planning
+## Status and continuation
 
-Before leaving planning, check changed repository planning documents and publish them through a
-PR. Check links, names, commands, and examples before committing. Use the displayed commit and
-publishing procedures. Keep specifications and tracking records in their owning issues.
+Use `ready-for-agent`, `active`, `blocked`, or `awaiting-merge` labels on open issues (reusing
+equivalent repository labels). Omit Status from issue bodies; project fields follow the labels.
+Close the issue as completed after its PR merges and its acceptance checks are met. Before
+cancelling or superseding work, update dependent work and blockers.
 
-Remain in planning until the required planning PRs have merged and review changes have reached
-every affected document and ticket. A closed, unmerged PR does not permit implementation. If no
-repository planning document changes are needed, record that result in the parent issue instead
-of creating an empty PR.
-
-## Status
-
-Use `ready-for-agent`, `active`, `blocked`, or `awaiting-merge` labels on open implementation
-tickets. Reuse equivalent repository labels. Omit Status from implementation issue bodies.
-Project fields follow the labels. Feature research-and-planning issues use the status field in
-their shared format.
-
-Keep native issue state aligned with the decision record. `open` and `claimed` decisions remain
-open. When a feature's planning is settled, record its agreed requirements and supporting
-sources, set `resolved`, and close its planning issue as completed without requiring a PR. Close
-an `out-of-scope` or superseded planning issue as not planned, with its reason and any
-replacement link. Keep unresolved feature planning open. Resolving a design section within the
-parent does not close the parent while its accepted outcome remains unfinished.
-
-Close an implementation ticket as completed after its PR merges and its acceptance checks are
-met. Before cancelling or superseding work, update dependent work and blockers; cancellation
-does not itself require another issue. Close the parent when its accepted outcome is done.
-
-## Continuation
-
-Store effort-level status, planning or wrap-up continuation, and single-issue tweak or fix
-continuation in the parent (or single) issue. Update its `Continuation` section with the workflow,
-state, optional substate, portable pickup command
-(`python3 <skill-directory>/scripts/navigate.py adopt <workflow> <state> --record <issue-url>`,
+Update the issue's `Continuation` section with the workflow, state, optional substate, portable
+pickup command (`python3 <skill-directory>/scripts/navigate.py adopt <workflow> <state> --record <issue-url>`,
 adding `--substate <name>` when active, without hardcoding an agent home path or an earlier
-thread's `--conversation` ID), next action, and links to decision tickets, the planning map,
-accepted sources, and active work. For a single-issue tweak or fix (or effort-level planning or
-wrap-up work), also record its branch, PR link, relevant prior commits, uncommitted paths, and
-verification results needed to continue.
-
-For multi-ticket `novel-work` implementation, store ticket-level `Continuation` (portable pickup
-command targeting the implementation sub-issue URL, branch, PR link, relevant prior commits,
-uncommitted paths, next action, and verification results needed to continue) and completion
-evidence on that ticket's own sub-issue rather than overwriting the parent issue's `Continuation`
-while sibling sub-issues may run in parallel. Replace stale details rather than appending a
-running log; do not create a separate status issue.
+thread's `--conversation` ID), branch, PR link, relevant prior commits, uncommitted paths, next
+action, accepted sources, and verification results needed to continue. Replace stale details
+rather than appending a running log; do not create a separate status issue.

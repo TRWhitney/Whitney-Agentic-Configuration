@@ -82,6 +82,9 @@
             },
             "project-records": {
               "cue": "Use when recording shared project agreements and configured checks in docs/project.md."
+            },
+            "rule-table": {
+              "cue": "Use when work corrects a violation of an existing project rule or changes what enforces it."
             }
           }
         },

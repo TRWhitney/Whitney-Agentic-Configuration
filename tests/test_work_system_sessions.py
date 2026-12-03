@@ -798,7 +798,11 @@ with patch('os.replace', side_effect=OSError('Cannot replace file')):
         self.path().write_text(damaged)
         output = self.run_nav("resume", success=False)
         guidance = NAVIGATOR.parent.parent / "references/providers/github/record.md"
+        planning_guidance = (
+            NAVIGATOR.parent.parent / "references/providers/github/planning-record.md"
+        )
         self.assertEqual(output.count(str(guidance)), 1)
+        self.assertEqual(output.count(str(planning_guidance)), 1)
         self.assertNotIn("references/providers/local/record.md", output)
         self.assertEqual(settings.read_bytes(), original_settings)
         self.assertEqual(self.path().read_text(), damaged)

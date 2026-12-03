@@ -20,19 +20,19 @@
       "procedures": {
         "delegate": {
           "status": "allowed",
-          "cue": "Use when a task can be assigned separately and benefits from fresh context."
+          "cue": "Task can be assigned separately and benefits from fresh context."
         },
-        "interface-design": {
+        "interface-implementation": {
           "status": "triggered",
-          "cue": "Use when agreed work creates or substantially changes an interface; do not use only to restore an established design."
+          "cue": "Agreed work creates or substantially changes an interface (not restoring an established design)."
         },
         "testing": {
           "status": "triggered",
-          "cue": "Use when the tweak changes production behavior, refactors code, or adds or changes tests."
+          "cue": "Tweak changes production behavior, refactors code, or adds or changes tests."
         },
         "prevent-recurrence": {
           "status": "triggered",
-          "cue": "Use when I correct a violation of an existing repository requirement or you find evidence that separate mistakes share the same cause. Continue prevention already started for this change."
+          "cue": "I correct a violated repository requirement, separate mistakes share a cause, or prevention already started."
         }
       },
       "transitions": {
@@ -50,7 +50,7 @@
       "procedures": {
         "validate-recurrence-prevention": {
           "status": "triggered",
-          "cue": "Use to check a change made to prevent recurrence, or when I point out a missed requirement or a check reveals a repeated mistake."
+          "cue": "Check recurrence prevention, or when I note a missed requirement or a check shows a repeated mistake."
         }
       },
       "transitions": {
@@ -65,20 +65,23 @@
       "procedures": {
         "documentation": {
           "status": "required",
-          "cue": "Update documentation affected by the implementation.",
+          "cue": "Update affected docs.",
           "formats": {
             "project-operations": {
-              "cue": "Use when creating or maintaining project setup and operating documentation."
+              "cue": "Creating or maintaining project setup/operating docs."
+            },
+            "rule-table": {
+              "cue": "Work fixes a violated project rule or changes what enforces it."
             }
           }
         },
         "review": {
           "status": "required",
-          "cue": "Review the validated work against the request and look for engineering problems."
+          "cue": "Review validated work for intent and engineering defects."
         },
         "commit": {
           "status": "required",
-          "cue": "Commit all completed changes, grouped by result."
+          "cue": "Commit completed changes, grouped by result."
         }
       },
       "transitions": {

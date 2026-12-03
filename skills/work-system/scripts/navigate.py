@@ -183,9 +183,16 @@ def provider_command(workflow: str, state: str) -> str:
     return " ".join(shlex.quote(value) for value in arguments) + " <provider>"
 
 
-def render_project_context() -> str:
+REPORTING_STATES = frozenset(
+    {("question", "answer"), ("subagent-implementation", "subagent-handoff")}
+)
+
+
+def render_project_context(*, include_guidance: bool = True) -> str:
     record = project.project_record()
     status = "Project record" if record.is_file() else "Project record not present"
+    if not include_guidance:
+        return f"{status}: `{record}`"
     guidance = core.read_markdown(
         core.REFERENCES_ROOT / "project-agreements.md", "project agreements"
     )
@@ -207,9 +214,12 @@ def render_state(
     state = core.state_for(workflow, state_name)
     procedures = core.procedures_for(workflow, state_name)
     effective = user_settings.load_effective(settings, project_data=project_data)
+    include_project_guidance = (
+        include_record and (name, state_name) not in REPORTING_STATES
+    )
     sections = [
         core.read_markdown(core.STATES_ROOT / f"{state_name}.md", state_name),
-        render_project_context(),
+        render_project_context(include_guidance=include_project_guidance),
     ]
     primary_routing = user_settings.render_primary_routing(effective, name)
     if primary_routing is not None:
@@ -240,11 +250,14 @@ def render_state(
             formats = core.render_formats(name, state_name, item.formats, item.name)
             if formats:
                 sections.append(formats)
-    if include_record and provider.applies(name):
-        sections.extend(("## Project settings", f"`{settings}`"))
-        record = provider.resource("records", name)
-        if record:
-            sections.extend(("## Workflow record", record))
+    if provider.applies(name):
+        if include_record:
+            sections.extend(("## Project settings", f"`{settings}`"))
+            record = provider.resource("records", name)
+            if record:
+                sections.extend(("## Workflow record", record))
+        else:
+            sections.append(f"Project settings: `{settings}`")
     sections.append(f"Tracker: `{provider.directory.name}`")
     substates = substates_for(workflow, state_name)
     if substates:
@@ -901,6 +914,9 @@ def run_saved(
                     )
                 left_substate = session.substate
                 session.substate = None
+        include_record = args.command in {"start", "resume", "adopt"}
+        if args.command == "move":
+            include_record = session.workflow != args.workflow
         output = render_state(
             provider,
             settings,
@@ -908,7 +924,7 @@ def run_saved(
             session.workflow,
             workflow,
             session.state,
-            include_record=True,
+            include_record=include_record,
             session=session,
             conversation=args.conversation,
         )

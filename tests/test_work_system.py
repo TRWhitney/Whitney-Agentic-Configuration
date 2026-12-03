@@ -49,6 +49,7 @@ EXPECTED_PROCEDURES = {
     "domain-modeling",
     "documentation",
     "interface-design",
+    "interface-implementation",
     "prototype",
     "project-planning",
     "performance",
@@ -59,12 +60,14 @@ EXPECTED_PROCEDURES = {
     "settings",
     "subagent-testing",
     "testing",
+    "visual-verification",
 }
 EXPECTED_FORMATS = {
     "domain-modeling",
     "planning-artifacts",
     "project-operations",
     "project-records",
+    "rule-table",
     "wayfinding",
 }
 EXPECTED_WORKFLOWS = {
@@ -194,6 +197,7 @@ class WorkSystemStructureTests(unittest.TestCase):
                 "planning-artifacts.md",
                 "project-operations.md",
                 "project-records.md",
+                "rule-table.md",
                 "wayfinding.md",
             },
         )
@@ -457,13 +461,14 @@ class WorkflowManifestTests(unittest.TestCase):
 
     def test_interface_design_is_triggered_only_for_design_work(self) -> None:
         workflows = load_workflows()
-        expected_locations = {
+        expected_design_locations = {("novel-work", "planning")}
+        expected_impl_locations = {
             ("fix", "implementation"),
-            ("novel-work", "planning"),
             ("novel-work", "implementation"),
             ("tweak", "implementation"),
         }
-        actual_locations: set[tuple[str, str]] = set()
+        actual_design: set[tuple[str, str]] = set()
+        actual_impl: set[tuple[str, str]] = set()
 
         for workflow_name, workflow in workflows.items():
             states = cast(dict[str, object], workflow["states"])
@@ -472,13 +477,19 @@ class WorkflowManifestTests(unittest.TestCase):
                     dict[str, object],
                     cast(dict[str, object], state_value)["procedures"],
                 )
-                if "interface-design" not in procedures:
-                    continue
-                actual_locations.add((workflow_name, state_name))
-                access = cast(dict[str, object], procedures["interface-design"])
-                self.assertEqual(access["status"], "triggered")
+                if "interface-design" in procedures:
+                    actual_design.add((workflow_name, state_name))
+                    access = cast(dict[str, object], procedures["interface-design"])
+                    self.assertEqual(access["status"], "triggered")
+                if "interface-implementation" in procedures:
+                    actual_impl.add((workflow_name, state_name))
+                    access = cast(
+                        dict[str, object], procedures["interface-implementation"]
+                    )
+                    self.assertEqual(access["status"], "triggered")
 
-        self.assertEqual(actual_locations, expected_locations)
+        self.assertEqual(actual_design, expected_design_locations)
+        self.assertEqual(actual_impl, expected_impl_locations)
 
         novel_states = cast(dict[str, object], workflows["novel-work"]["states"])
         planning = cast(dict[str, object], novel_states["planning"])
@@ -785,9 +796,13 @@ class NavigatorTests(unittest.TestCase):
             (cwd / ".work").mkdir(exist_ok=True)
             settings = cwd / ".work" / "project.json"
             settings.write_text('{"tracker": "github", "repository": "owner/repo"}')
+            github_planning = (
+                (PROVIDERS_ROOT / "github" / "planning-record.md").read_text().strip()
+            )
             for name in ("novel-work", "tweak", "fix"):
+                expected_record = github_planning if name == "novel-work" else github
                 output = self.run_navigator("start", name, cwd=cwd).stdout
-                self.assertIn(github, output)
+                self.assertIn(expected_record, output)
                 self.assertNotIn(local, output)
                 output = self.run_navigator("resume", name, "delivery", cwd=cwd).stdout
                 self.assertIn(babysit, output)
@@ -803,11 +818,13 @@ class NavigatorTests(unittest.TestCase):
             settings.write_text('{"tracker": "local"}')
             output = self.run_navigator("start", "novel-work", cwd=cwd).stdout
             self.assertIn(local, output)
+            self.assertNotIn(github_planning, output)
             self.assertNotIn(github, output)
             for name in ("tweak", "fix"):
                 output = self.run_navigator("start", name, cwd=cwd).stdout
                 self.assertNotIn(local, output)
                 self.assertNotIn(github, output)
+                self.assertNotIn(github_planning, output)
 
     def test_bad_settings_do_not_silently_select_local(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -852,7 +869,9 @@ class NavigatorTests(unittest.TestCase):
                 '{"tracker": "github", "repository": "owner/repo"}'
             )
             (primary / "nested").mkdir()
-            github = (PROVIDERS_ROOT / "github" / "record.md").read_text().strip()
+            github = (
+                (PROVIDERS_ROOT / "github" / "planning-record.md").read_text().strip()
+            )
             for cwd in (primary, primary / "nested", root / "parallel"):
                 output = self.run_navigator("start", "novel-work", cwd=cwd).stdout
                 self.assertIn(github, output)
@@ -1014,13 +1033,13 @@ class NavigatorTests(unittest.TestCase):
             "procedure", "novel-work", "planning", "prototype"
         ).stdout
         implementation = self.run_navigator(
-            "procedure", "tweak", "implementation", "interface-design"
+            "procedure", "tweak", "implementation", "interface-implementation"
         ).stdout
         unavailable = self.run_navigator(
             "procedure",
             "tweak",
             "validation",
-            "interface-design",
+            "interface-implementation",
             expected_returncode=2,
         )
 
@@ -1652,8 +1671,8 @@ class NavigatorTests(unittest.TestCase):
             )
             gh_tweak = self.run_navigator("start", "tweak", cwd=cwd).stdout
             single_issue_section = gh_tweak.split(
-                "For a single-issue tweak or fix", maxsplit=1
-            )[1].split("For multi-ticket", maxsplit=1)[0]
+                "## Status and continuation", maxsplit=1
+            )[1]
             for field in (
                 "branch",
                 "PR link",
@@ -1662,6 +1681,171 @@ class NavigatorTests(unittest.TestCase):
                 "verification results needed to continue",
             ):
                 self.assertIn(field, single_issue_section)
+
+    def test_visual_verification_is_triggered_in_validation(self) -> None:
+        body = (PROCEDURES_ROOT / "visual-verification.md").read_text().strip()
+        for workflow_name, workflow in load_workflows().items():
+            for state_name in cast(dict[str, object], workflow["states"]):
+                with self.subTest(workflow=workflow_name, state=state_name):
+                    expected = state_name == "validation"
+                    output = self.run_navigator(
+                        "resume", workflow_name, state_name
+                    ).stdout
+                    self.assertNotIn(body, output)
+                    if expected:
+                        self.assertIn("`visual-verification` (triggered):", output)
+                        loaded = self.run_navigator(
+                            "procedure",
+                            workflow_name,
+                            state_name,
+                            "visual-verification",
+                        ).stdout
+                        self.assertIn(body, loaded)
+                    else:
+                        self.assertNotIn("`visual-verification`", output)
+                        self.run_navigator(
+                            "procedure",
+                            workflow_name,
+                            state_name,
+                            "visual-verification",
+                            expected_returncode=2,
+                        )
+
+    def test_rule_table_format_is_attached_to_delivery_documentation(self) -> None:
+        body = (FORMATS_ROOT / "rule-table.md").read_text().strip()
+        for workflow_name in ("fix", "tweak", "novel-work", "setup", "retrospective"):
+            with self.subTest(workflow=workflow_name):
+                delivery = self.run_navigator(
+                    "resume", workflow_name, "delivery"
+                ).stdout
+                self.assertIn(
+                    f"format {workflow_name} delivery rule-table "
+                    "--procedure documentation",
+                    delivery,
+                )
+                self.assertNotIn(body, delivery)
+                loaded = self.run_navigator(
+                    "format",
+                    workflow_name,
+                    "delivery",
+                    "rule-table",
+                    "--procedure",
+                    "documentation",
+                ).stdout
+                self.assertEqual(loaded.strip(), body)
+        self.run_navigator(
+            "format",
+            "novel-work",
+            "implementation",
+            "rule-table",
+            expected_returncode=2,
+        )
+
+    def test_static_context_is_omitted_on_same_workflow_moves_and_reporting_states(
+        self,
+    ) -> None:
+        agreements = (REFERENCES_ROOT / "project-agreements.md").read_text().strip()
+        local_record = (PROVIDERS_ROOT / "local" / "record.md").read_text().strip()
+        conversation = "static-context-check"
+
+        started = self.run_navigator(
+            "start", "novel-work", "--conversation", conversation
+        ).stdout
+        self.assertIn(agreements, started)
+        self.assertIn(local_record, started)
+
+        entered = self.run_navigator(
+            "substate", "enter", "wayfinding", "--conversation", conversation
+        ).stdout
+        self.assertNotIn(agreements, entered)
+        self.assertNotIn(local_record, entered)
+        self.assertIn("Project record", entered)
+        self.assertIn("Project settings:", entered)
+        self.assertNotIn("## Project settings", entered)
+        self.assertNotIn("## Workflow record", entered)
+
+        left = self.run_navigator(
+            "substate", "leave", "--conversation", conversation
+        ).stdout
+        self.assertNotIn(agreements, left)
+        self.assertNotIn(local_record, left)
+        self.assertIn("Project settings:", left)
+        self.assertNotIn("## Project settings", left)
+
+        moved = self.run_navigator(
+            "move",
+            "novel-work",
+            "planning",
+            "implementation",
+            "--conversation",
+            conversation,
+        ).stdout
+        self.assertNotIn(agreements, moved)
+        self.assertNotIn(local_record, moved)
+        self.assertIn("Project record", moved)
+        self.assertIn("Project settings:", moved)
+        self.assertNotIn("## Project settings", moved)
+        self.assertNotIn("## Workflow record", moved)
+
+        resumed = self.run_navigator("resume", "--conversation", conversation).stdout
+        self.assertIn(agreements, resumed)
+        self.assertIn(local_record, resumed)
+        self.assertIn("## Project settings", resumed)
+        self.assertIn("## Workflow record", resumed)
+
+        with tempfile.TemporaryDirectory() as directory:
+            cwd = Path(directory)
+            record = cwd / ".work/demo/status.md"
+            record.parent.mkdir(parents=True)
+            record.write_text("# Demo\n", encoding="utf-8")
+            adopted = self.run_navigator(
+                "adopt",
+                "novel-work",
+                "implementation",
+                "--record",
+                str(record),
+                "--conversation",
+                "adopt-context-check",
+                cwd=cwd,
+            ).stdout
+            self.assertIn(agreements, adopted)
+            self.assertIn(local_record, adopted)
+            self.assertIn("## Project settings", adopted)
+            self.assertIn("## Workflow record", adopted)
+
+            adopted_answer = self.run_navigator(
+                "adopt",
+                "question",
+                "answer",
+                "--conversation",
+                "adopt-answer-check",
+                cwd=cwd,
+            ).stdout
+            self.assertNotIn(agreements, adopted_answer)
+
+        cross_conversation = "cross-workflow-check"
+        self.run_navigator("start", "fix", "--conversation", cross_conversation)
+        crossed = self.run_navigator(
+            "move",
+            "fix",
+            "discovery",
+            "novel-work.planning",
+            "--conversation",
+            cross_conversation,
+        ).stdout
+        self.assertIn(agreements, crossed)
+        self.assertIn(local_record, crossed)
+
+        answer = self.run_navigator("resume", "question", "answer").stdout
+        handoff = self.run_navigator(
+            "resume", "subagent-implementation", "subagent-handoff"
+        ).stdout
+        setup_answer = self.run_navigator("resume", "setup", "answer").stdout
+        retro_answer = self.run_navigator("resume", "retrospective", "answer").stdout
+        self.assertNotIn(agreements, answer)
+        self.assertNotIn(agreements, handoff)
+        self.assertIn(agreements, setup_answer)
+        self.assertIn(agreements, retro_answer)
 
     def test_validation_does_not_cue_premature_review_or_before_delivery_ambiguity(
         self,

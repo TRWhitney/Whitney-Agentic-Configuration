@@ -73,6 +73,9 @@
           "formats": {
             "project-operations": {
               "cue": "Use when creating or maintaining project setup and operating documentation."
+            },
+            "rule-table": {
+              "cue": "Use when work corrects a violation of an existing project rule or changes what enforces it."
             }
           }
         },
