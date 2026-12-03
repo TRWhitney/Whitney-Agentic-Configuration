@@ -1,11 +1,9 @@
 # Planning document formats
 
-Link applicable project agreements and release plans from the specification and ticket sources.
-Keep their shared requirements in those documents rather than copying them into each effort.
-
 ## Specification
 
-Use the parent issue body for the specification:
+Use the parent issue body for the specification, linking applicable project agreements and
+release plans rather than copying them:
 
 ```markdown
 # <Outcome>
@@ -28,30 +26,22 @@ Use the parent issue body for the specification:
 ```
 
 Use the project glossary and respect applicable architecture decisions. Capture the accepted
-behavior, supported uses, interfaces, schemas, interactions, and test interfaces. Prefer testing
-through the highest stable interface already available. Avoid file-by-file instructions and code
-snippets that will go stale. A concise prototype-derived state machine, schema, reducer, or type
-shape may be included when it states a decision more precisely than prose.
-Usage examples, type definitions, and function declarations may be included for the same reason.
+behavior, supported uses, interfaces, schemas, interactions, and test interfaces, preferring the
+highest stable test interface available. Avoid file-by-file instructions and fragile snippets;
+include a concise state machine, schema, reducer, type definition, usage example, or function
+declaration only when it states a decision more precisely than prose.
 
-Under `Implementation Decisions`, maintain the agreed requirements and group its related
-questions and accepted answers in its feature's combined research-and-planning issue. For a
-multi-feature effort, link those feature issues from the parent specification. Link domain terms
-or architecture decisions that constrain it. Record the full agreed scope under `Solution` and
-agreed exclusions under `Out of Scope`. Use ticket dependencies to order implementation.
-State agreed conclusions without copying linked rationale
-or evidence. Each implementation ticket's `Accepted sources` section links to the specification
-and the decisions, research, prototypes, or project documents needed for its result.
+Under `Implementation Decisions`, keep agreed conclusions without copying linked rationale or
+evidence, linking each feature's planning issue (for multi-feature efforts) and constraining
+domain or architecture decisions. Record full agreed scope under `Solution`, exclusions under
+`Out of Scope`, and order implementation via ticket dependencies.
 
 ## Implementation ticket
 
-An implementation ticket is a self-contained unit of accepted work sized for one fresh
-implementation context.
-
-Decompose implementation into logical units of work with useful deliverables, acceptance checks,
-and genuine dependencies. Several implementation tickets may deliver one feature. Check existing
-ownership before opening a sub-issue for a delivery unit. Design questions and refinements
-update the feature's combined research-and-planning issue. For an implementation ticket, use:
+Decompose implementation into self-contained logical units sized for one fresh context with
+observable deliverables, acceptance checks, and genuine dependencies (one feature may need
+several tickets). Check existing ownership before opening a sub-issue; design questions and
+refinements stay in the feature's planning issue:
 
 ```markdown
 # <NN> <Ticket title>
@@ -72,17 +62,15 @@ update the feature's combined research-and-planning issue. For an implementation
 ## Completion evidence
 ```
 
-Use the issue lifecycle described by the work store. Each ticket must fit one fresh context,
-connect the layers needed for one working result, and be independently demonstrable or
-verifiable. Use dependency order for numbering, but choose the next tickets by which
-dependencies are complete, not ticket numbers. Place shared types, schemas, or interfaces in an
-early foundation ticket when downstream tickets depend on them, and serialize tickets that heavily
-modify the same core area with `Blocked by`. Keep each ticket's live continuation notes (branch,
-PR, commits, next action) and completion evidence on its own sub-issue.
+Follow the work store's issue lifecycle. Link the specification and required decisions, research,
+prototypes, or project docs under `Accepted sources`. Number in dependency order, pick next
+tickets by satisfied dependencies rather than numbers, place shared types/schemas/interfaces in
+an early foundation ticket, and serialize heavy overlapping edits with `Blocked by`. Keep each
+ticket's live continuation notes (branch, PR, commits, next action) and completion evidence on
+its own sub-issue.
 
-Prefer tickets that each deliver a working result across all needed layers. For a mechanical
-change too large to keep tests passing in one ticket, split it into adding the new structure,
-moving callers, and removing the old structure. Make their dependencies explicit. Do not include
-specific file paths or code snippets unless an accepted prototype requirement, usage example,
-type definition, or function declaration needs them. Link shared examples and declarations
-rather than copying them into each ticket.
+Prefer vertical slices across all needed layers. For a mechanical change too large to keep tests
+passing in one ticket, split into adding the new structure, moving callers, and removing the old
+structure with explicit dependencies. Include file paths or code snippets only when an accepted
+prototype requirement, usage example, type definition, or function declaration requires them;
+link shared examples and declarations instead of copying them.

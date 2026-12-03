@@ -34,15 +34,13 @@ Keep each source until its destination content and links have been checked.
    `work-system-conversion.json` beside the settings file in Git metadata. Move any existing
    conversion progress record there and reuse its progress. Give tracking records hidden
    issue-body markers with their source IDs so an interrupted creation can be checked.
-3. Copy misplaced documentation to its destination and update links. Match tracking source IDs
-   against open and closed GitHub issues. Publish the specification and effort status in the
-   parent issue, including its `Continuation` section. Apply the work store's ownership rules:
-   consolidate research and planning into one issue per distinct feature, and publish
-   implementation tickets for logical units of work. Multiple question or decision source
-   records may share one feature destination. Reuse existing matches and save each URL. Check
-   uncertain responses and duplicate matches before creating another issue. Keep important
-   decisions, actual blockers, and source links; synchronize native issue state with the current
-   status. Link repository documentation rather than copying it into issues.
+3. Copy misplaced docs to their destinations and update links. Match tracking source IDs against
+   open and closed GitHub issues. Publish the spec and effort status (including `Continuation`)
+   in the parent issue, consolidating research and planning into one issue per distinct feature
+   and publishing implementation tickets for logical units of work (multiple question or decision
+   records may share one feature issue). Reuse matches, save URLs, check uncertain responses and
+   duplicates before creating issues, keep key decisions, blockers, and source links, sync native
+   issue states, and link repo docs instead of copying them.
 4. Read back the issues and destination documents and compare them with their sources. Check for
    edits made during conversion and include them before switching trackers. Verify rewritten
    links.

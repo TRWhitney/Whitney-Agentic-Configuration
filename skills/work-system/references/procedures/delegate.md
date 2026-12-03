@@ -13,9 +13,9 @@ Give the subagent one task it can finish on its own. Include:
 - Genuine blockers and dependencies.
 - Explicit writable file scope.
 - The existing tests or other checks the subagent must make pass.
-- The cleanup rules and any exceptions I explicitly requested. Generate raw outputs outside the
-  checkout, return concise findings, and identify temporary files needed for integration or
-  review. The parent agent deletes them when that need ends, before committing.
+- The skill's evidence-retention rules and any explicit exceptions: generate raw outputs outside
+  the checkout, return concise findings, and report temporary file paths needed for integration or
+  review so the parent agent can delete them before committing.
 
 Provide the agreed ticket, source paths, and the context needed to understand them. Exclude
 unrelated history and unresolved reasoning. Do not delegate until its result, permissions, and

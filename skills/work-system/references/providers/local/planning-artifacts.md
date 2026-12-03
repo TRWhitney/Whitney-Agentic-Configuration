@@ -1,11 +1,9 @@
 # Planning document formats
 
-Link applicable project agreements and release plans from the specification and ticket sources.
-Keep their shared requirements in those documents rather than copying them into each effort.
-
 ## Specification
 
-Store the accepted specification as `spec.md`:
+Store the accepted specification as `spec.md`, linking applicable project agreements and release
+plans rather than copying them:
 
 ```markdown
 # <Outcome>

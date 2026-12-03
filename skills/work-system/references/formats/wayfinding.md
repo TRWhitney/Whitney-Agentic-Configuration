@@ -30,14 +30,10 @@ effect on the agreed scope is known. Move work under `Out of scope` only by agre
 
 ## Feature research-and-planning ticket
 
-Use one combined research-and-planning ticket per distinct feature. If the subject cannot be
-considered a distinct feature, it does not get its own planning or research ticket. Record the
-feature's questions, detailed requirements, technical concerns, research findings, and accepted
-answers together. Follow the provider's ownership rules to find or create that feature's ticket.
-
-Use the following format for the feature ticket. For individual questions or requirement
-sections within it, include only the fields needed to understand the unresolved work and
-accepted answers:
+Follow planning's one-ticket-per-feature ownership rule and the provider's rules to find or
+create the feature's combined research-and-planning ticket. Keep its questions, requirements,
+architecture concerns, research findings, and accepted answers together. For individual sections
+within it, include only the fields needed to understand unresolved work and accepted answers:
 
 ```markdown
 # <NN> <Feature title>
@@ -53,8 +49,8 @@ accepted answers:
 ## Evidence
 ```
 
-Use `Type` to identify how the next unresolved part will be settled. Update it when the method
-changes; needing both discussion and research does not itself require separate tickets:
+Use `Type` for how the next unresolved part will be settled (updating it when the method
+changes):
 
 - `discussion` requires my judgment;
 - `research` requires factual investigation;
@@ -62,20 +58,13 @@ changes; needing both discussion and research does not itself require separate t
 - `task` requires a prerequisite action that answers the decision without implementing the
   destination.
 
-Use `Accepted answers` for the agreed requirements, reasons, and consequences. Update those
-requirements with follow-up answers instead of keeping a question-by-question transcript. Link
-supporting research, accepted prototypes, and domain terms or architecture decisions from
-`Evidence` instead of copying them.
+Keep `Accepted answers` concise as agreed requirements, reasons, and consequences (updating in
+place rather than keeping a transcript), and link supporting research, accepted prototypes, and
+domain or architecture records from `Evidence`.
 
-Keep the feature ticket's requirements concise and link supporting documents or code. Context
-size does not justify splitting a feature's planning into several tickets. Work next on
-unanswered, unblocked questions that prevent specifying the full agreed scope. Claim the feature
-ticket before working it. Mark its planning resolved only when its blocking questions are settled.
-Follow the provider's native closure rules and add only a linked conclusion to the map.
-Decompose actual implementation separately into logical units of work with their own acceptance
-checks.
-
-Refer to decisions by linked title in prose. Use numbers only for ordering and dependency
-identity. When a resolution invalidates another record, move useful conclusions into the
-existing feature ticket, link the replacement, and close or remove the old record under the
-tracker's rules. Reassess unanswered decisions and unspecified topics.
+Work next on unanswered, unblocked questions blocking the agreed scope. Claim the feature ticket
+before working it, mark it resolved only when its blocking questions are settled, follow the
+provider's closure rules, and add only a linked conclusion to the map. Refer to decisions by
+linked title in prose (numbers are for ordering and dependency identity). Consolidate
+invalidated records under planning's consolidation rules and reassess unanswered decisions and
+unspecified topics.
