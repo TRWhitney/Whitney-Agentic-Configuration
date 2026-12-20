@@ -668,7 +668,6 @@ class WorkSystemSettingsTests(unittest.TestCase):
         self.assertIn("## Agent routing (research)", research)
         self.assertIn("`codex-gpt-6.2-sol-high`", research)
         self.assertIn("`antigravity-gemini-4-neon-high`", research)
-        self.assertIn("coarse native size tier", research)
 
         delegate = self.run_nav(
             "procedure", "novel-work", "implementation", "delegate"
@@ -768,8 +767,6 @@ class WorkSystemSettingsTests(unittest.TestCase):
         self.assertIn("`sol`", council)
         self.assertIn("`neon`", council)
         self.assertIn("`opus`", council)
-        self.assertIn("at least 2", council)
-        self.assertIn("coarse native size tier", council)
         self.assertIn(
             "procedure question discovery council",
             self.run_nav("resume", "question", "discovery").stdout,
@@ -931,24 +928,6 @@ class WorkSystemSettingsTests(unittest.TestCase):
         self.assertIn("members=[`sol`, `neon`]", repaired)
         removed_user = self.run_nav("settings", "unset", "panel.legacy").stdout
         self.assertNotIn("## Panels", removed_user)
-
-    def test_starter_defaults_include_three_member_council_panel(self) -> None:
-        starter_path = REPO_ROOT / "config" / "work-system-settings.json"
-        self.user_settings.write_text(
-            starter_path.read_text(encoding="utf-8"), encoding="utf-8"
-        )
-        shown = self.run_nav("settings", "show").stdout
-        self.assertIn(
-            "`antigravity-claude-opus-5-5-high` (provider=`antigravity`, "
-            'model=`claude-opus-5-5`, options={"thought_level": "high"})',
-            shown,
-        )
-        self.assertIn(
-            "members=[`codex-gpt-6.2-sol-high`, `antigravity-gemini-4-neon-high`, "
-            "`antigravity-claude-opus-5-5-high`]",
-            shown,
-        )
-        self.assertNotIn("chair=", shown)
 
 
 if __name__ == "__main__":

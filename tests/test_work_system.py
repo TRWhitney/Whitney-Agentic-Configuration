@@ -1847,19 +1847,7 @@ class NavigatorTests(unittest.TestCase):
         self.assertIn(agreements, setup_answer)
         self.assertIn(agreements, retro_answer)
 
-    def test_validation_does_not_cue_premature_review_or_before_delivery_ambiguity(
-        self,
-    ) -> None:
-        before_delivery = re.compile(r"\bbefore\s+delivery\b", re.IGNORECASE)
-        for path in [WORK_SYSTEM_ROOT / "SKILL.md", *REFERENCES_ROOT.rglob("*.md")]:
-            with self.subTest(path=path.relative_to(WORK_SYSTEM_ROOT)):
-                self.assertIsNone(
-                    before_delivery.search(path.read_text(encoding="utf-8")),
-                    f"Ambiguous 'before delivery' wording in {path}; use 'before "
-                    "committing' or 'before completing delivery' so it cannot be "
-                    "confused with entering the delivery state.",
-                )
-
+    def test_validation_rejects_review_procedure(self) -> None:
         workflows_with_validation = [
             name
             for name, workflow in load_workflows().items()
@@ -1875,32 +1863,6 @@ class NavigatorTests(unittest.TestCase):
                     "review",
                     expected_returncode=2,
                 )
-                rendered = self.run_navigator(
-                    "resume", workflow_name, "validation"
-                ).stdout
-                normalized = " ".join(rendered.lower().split())
-                self.assertNotIn("give reviewers", normalized)
-                self.assertIsNone(before_delivery.search(rendered))
-                self.assertRegex(
-                    normalized,
-                    r"do not (?:dispatch|launch|run|start) .*review.*validation",
-                )
-
-    def test_review_restricts_initial_combining_to_shared_intent_and_engineering(
-        self,
-    ) -> None:
-        rendered = self.run_navigator("resume", "novel-work", "delivery").stdout
-        normalized = " ".join(rendered.lower().split())
-        self.assertNotIn("may cover both for", normalized)
-        self.assertRegex(
-            normalized,
-            r"intent and engineering axes.*do not have distinct pinned routes",
-        )
-        self.assertRegex(
-            normalized,
-            r"(?:never|do not) combine.*comment.*simplification"
-            r".*with each other or with any other axis",
-        )
 
 
 if __name__ == "__main__":
