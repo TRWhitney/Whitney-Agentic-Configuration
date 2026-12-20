@@ -76,14 +76,21 @@ repository at `${XDG_CONFIG_HOME:-~/.config}/work-system/settings.json` (overrid
 
 When `config/work-system-settings.json` is present, `scripts/deploy.py` validates it and seeds the
 destination file only if it does not exist yet (honoring `WORK_SYSTEM_SETTINGS` and
-`XDG_CONFIG_HOME`). The starter file seeds a generic 3-member `default` council panel
-(`codex-gpt-6.2-sol-high`, `antigravity-gemini-4-neon-high`, and
-`antigravity-claude-opus-5-5-high`) with no default chair. Once created, later deployments leave
-your live settings untouched so conversational updates persist across deploys. For an existing
-installation created before panels were added, add the Opus profile and default panel (using your
-configured profile slugs from `navigate.py settings show`, or the starter slugs below):
-`navigate.py settings set-profile antigravity-claude-opus-5-5-high --provider antigravity --model claude-opus-5-5 --option thought_level=high`
-and `navigate.py settings set-panel default codex-gpt-6.2-sol-high antigravity-gemini-4-neon-high antigravity-claude-opus-5-5-high`.
+`XDG_CONFIG_HOME`). Research and all four review roles list GPT-6.3 Astra first and Gemini 4
+Neon second, both at high effort. Reviews prefer a different model family from the primary
+agent, so an OpenAI primary gets Neon when available.
+
+The default council includes Astra, Neon, and Claude Opus 5.5 with no chair. Later deployments
+preserve live settings. To set up the council on an older installation, check
+`navigate.py settings show` and use the profile names already configured there. If the Neon
+profile exists but Astra or Opus is missing, run the relevant profile command before setting
+the panel.
+
+```sh
+navigate.py settings set-profile codex-gpt-6.3-astra-high --provider codex --model gpt-6.3-astra --option reasoningEffort=high
+navigate.py settings set-profile antigravity-claude-opus-5-5-high --provider antigravity --model claude-opus-5-5 --option thought_level=high
+navigate.py settings set-panel default codex-gpt-6.3-astra-high antigravity-gemini-4-neon-high antigravity-claude-opus-5-5-high
+```
 
 Inspect or update settings at runtime with `navigate.py settings show` and its `set-*`/`unset`
 subcommands (including `set-panel`, `unset panel.<name>`, and `unset panel-chair.<name>`; add

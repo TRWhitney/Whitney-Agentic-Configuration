@@ -3,15 +3,14 @@
     "panels": {
       "default": {
         "members": [
-          "codex-gpt-6.2-sol-high",
+          "codex-gpt-6.3-astra-high",
           "antigravity-gemini-4-neon-high",
           "antigravity-claude-opus-5-5-high"
         ]
       }
     },
     "primary": {
-      "mode": "switch",
-      "workflows": {}
+      "mode": "switch"
     },
     "profiles": {
       "antigravity-claude-opus-5-5-high": {
@@ -28,8 +27,8 @@
         },
         "provider": "antigravity"
       },
-      "codex-gpt-6.2-sol-high": {
-        "model": "gpt-6.2-sol",
+      "codex-gpt-6.3-astra-high": {
+        "model": "gpt-6.3-astra",
         "options": {
           "reasoningEffort": "high"
         },
@@ -38,25 +37,25 @@
     },
     "subagents": {
       "research": [
-        "codex-gpt-6.2-sol-high",
+        "codex-gpt-6.3-astra-high",
         "antigravity-gemini-4-neon-high"
       ],
       "review": {
         "comment": [
-          "codex-gpt-6.2-sol-high",
+          "codex-gpt-6.3-astra-high",
           "antigravity-gemini-4-neon-high"
         ],
         "engineering": [
-          "codex-gpt-6.2-sol-high",
+          "codex-gpt-6.3-astra-high",
           "antigravity-gemini-4-neon-high"
         ],
         "intent": [
-          "codex-gpt-6.2-sol-high",
+          "codex-gpt-6.3-astra-high",
           "antigravity-gemini-4-neon-high"
         ],
         "prefer_cross_family": true,
         "simplification": [
-          "codex-gpt-6.2-sol-high",
+          "codex-gpt-6.3-astra-high",
           "antigravity-gemini-4-neon-high"
         ]
       }
