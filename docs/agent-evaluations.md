@@ -66,6 +66,9 @@ agreements, support commitments, optional releases, versioning and changed plans
 preserves earlier failures and eval repairs; all 36 final attempts meet their selected criteria.
 The [multi-agent baseline](research/multi-agent-eval-baseline.md) records the initial Antigravity
 driver calibration and cross-family Gemini 4 Neon / Codex baseline slice.
+The [low-value test trials](research/low-value-test-trials.md) record `no-low-value-config-test`
+and [low-value-test calibration](../evals/calibration/low-value-test.json) evaluating direct
+verification versus manufactured config/wording mirror tests.
 
 ## Run cases
 

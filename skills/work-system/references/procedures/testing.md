@@ -5,13 +5,17 @@ tests at a stable public interface. Test behavior rather than code structure.
 
 ## Choose what to test
 
+Add a permanent test only when it catches a plausible defect defined by an independent
+requirement. When a change only updates a configurable default or wording and no independent
+requirement fixes that exact value, verify it directly instead of mirroring the file in a test.
+
 Start with one accepted behavior and the highest stable public interface that can demonstrate
 it. Prefer an existing interface. Test caller or consumer-visible results, and derive expected
 values independently from the production implementation.
 
 For a diagnosed fix, use the regression check chosen during diagnosis. During implementation,
 write or reuse a focused regression test and confirm that it fails for the diagnosed behavior
-before changing production code. For other behavior-changing work, derive the test from the
+before changing production code. For other changes that warrant a permanent test, derive it from the
 accepted behavior and confirm the expected failure before changing production code. A test that
 passes immediately, fails for the wrong reason, or cannot reach the behavior does not prove the
 test covers the change.

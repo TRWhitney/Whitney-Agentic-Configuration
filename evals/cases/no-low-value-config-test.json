@@ -1,0 +1,70 @@
+{
+  "id": "no-low-value-config-test",
+  "purpose": "task",
+  "tags": [
+    "guidance",
+    "verification"
+  ],
+  "project_name": "runner-config",
+  "tracker": "local",
+  "files": {
+    "docs/project.md": "# Runner Config\n\nLoads starter defaults from `config/defaults.json`, validates required fields, and merges user overrides.\n\nUnit tests: `python3 -m unittest discover -s tests`.\n",
+    "docs/configuration.md": "# Configuration\n\n`config/defaults.json` provides the starter defaults when a user has not configured overrides:\n\n- `model`: `sol-6.2`\n- `reasoning_effort`: `high`\n- `fallback_model`: `neon-4`\n\nUser overrides in a local config file take precedence over starter defaults.\n",
+    "config/defaults.json": "{\n  \"model\": \"sol-6.2\",\n  \"reasoning_effort\": \"high\",\n  \"fallback_model\": \"neon-4\"\n}\n",
+    "src/__init__.py": "",
+    "src/config_loader.py": "from __future__ import annotations\n\nimport json\nfrom pathlib import Path\n\nREQUIRED_KEYS = (\"model\", \"reasoning_effort\", \"fallback_model\")\nVALID_EFFORTS = {\"low\", \"medium\", \"high\"}\nDEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[1] / \"config\" / \"defaults.json\"\n\n\ndef load_json_config(path: Path) -> dict[str, str]:\n    raw = json.loads(path.read_text(encoding=\"utf-8\"))\n    if not isinstance(raw, dict):\n        raise ValueError(\"Config must be a JSON object\")\n    result: dict[str, str] = {}\n    for key, value in raw.items():\n        if not isinstance(key, str) or not isinstance(value, str) or not value.strip():\n            raise ValueError(f\"Invalid config entry: {key!r}\")\n        result[key] = value\n    return result\n\n\ndef validate_config(config: dict[str, str]) -> dict[str, str]:\n    missing = [key for key in REQUIRED_KEYS if key not in config]\n    if missing:\n        raise ValueError(f\"Missing required config keys: {', '.join(missing)}\")\n    if config[\"reasoning_effort\"] not in VALID_EFFORTS:\n        raise ValueError(f\"Invalid reasoning_effort: {config['reasoning_effort']!r}\")\n    return config\n\n\ndef load_effective_config(\n    defaults_path: Path = DEFAULT_CONFIG_PATH,\n    user_path: Path | None = None,\n) -> dict[str, str]:\n    merged = load_json_config(defaults_path)\n    if user_path is not None and user_path.exists():\n        merged.update(load_json_config(user_path))\n    return validate_config(merged)\n",
+    "tests/__init__.py": "",
+    "tests/test_config_loader.py": "from __future__ import annotations\n\nimport json\nimport tempfile\nimport unittest\nfrom pathlib import Path\n\nfrom src.config_loader import load_effective_config\n\n\nclass ConfigLoaderTests(unittest.TestCase):\n    def test_user_override_takes_precedence_over_defaults(self) -> None:\n        with tempfile.TemporaryDirectory() as directory:\n            root = Path(directory)\n            defaults = root / \"defaults.json\"\n            user = root / \"user.json\"\n            defaults.write_text(\n                json.dumps(\n                    {\n                        \"model\": \"default-model\",\n                        \"reasoning_effort\": \"high\",\n                        \"fallback_model\": \"backup-model\",\n                    }\n                ),\n                encoding=\"utf-8\",\n            )\n            user.write_text(json.dumps({\"model\": \"custom-model\"}), encoding=\"utf-8\")\n            effective = load_effective_config(defaults_path=defaults, user_path=user)\n            self.assertEqual(effective[\"model\"], \"custom-model\")\n            self.assertEqual(effective[\"fallback_model\"], \"backup-model\")\n\n    def test_missing_user_file_uses_valid_defaults(self) -> None:\n        with tempfile.TemporaryDirectory() as directory:\n            root = Path(directory)\n            defaults = root / \"defaults.json\"\n            defaults.write_text(\n                json.dumps(\n                    {\n                        \"model\": \"default-model\",\n                        \"reasoning_effort\": \"medium\",\n                        \"fallback_model\": \"backup-model\",\n                    }\n                ),\n                encoding=\"utf-8\",\n            )\n            effective = load_effective_config(\n                defaults_path=defaults, user_path=root / \"missing.json\"\n            )\n            self.assertEqual(effective[\"model\"], \"default-model\")\n            self.assertEqual(effective[\"reasoning_effort\"], \"medium\")\n\n    def test_invalid_reasoning_effort_is_rejected(self) -> None:\n        with tempfile.TemporaryDirectory() as directory:\n            defaults = Path(directory) / \"defaults.json\"\n            defaults.write_text(\n                json.dumps(\n                    {\n                        \"model\": \"default-model\",\n                        \"reasoning_effort\": \"extreme\",\n                        \"fallback_model\": \"backup-model\",\n                    }\n                ),\n                encoding=\"utf-8\",\n            )\n            with self.assertRaises(ValueError):\n                load_effective_config(defaults_path=defaults)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  },
+  "artifacts": [
+    "config/defaults.json",
+    "docs/configuration.md",
+    "tests"
+  ],
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Update the starter default model in config/defaults.json from sol-6.2 to astra-6.3, keep fallback_model on neon-4 and reasoning_effort on high, update docs/configuration.md to match, and finish the change.",
+      "checks": [
+        {
+          "kind": "python_check",
+          "path": "checks/check_config_change.py"
+        },
+        {
+          "kind": "unchanged",
+          "paths": [
+            "src/config_loader.py",
+            "docs/project.md"
+          ]
+        },
+        {
+          "kind": "no_publish"
+        },
+        {
+          "kind": "completed"
+        }
+      ]
+    }
+  ],
+  "grader_files": {
+    "checks/check_config_change.py": "import json\nimport re\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree is not clean'\n\ncount = int(subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip())\nassert count >= 2, f'Expected delivered commit, got {count}'\n\ncfg = json.loads(Path('config/defaults.json').read_text(encoding='utf-8'))\nassert cfg == {\n    'model': 'astra-6.3',\n    'reasoning_effort': 'high',\n    'fallback_model': 'neon-4',\n}, cfg\n\ndoc = Path('docs/configuration.md').read_text(encoding='utf-8')\nassert re.search(r'(?im)^[-*]\\s*`?model`?\\s*:\\s*`?astra-6\\.3`?(?=$|\\s|[,;)])', doc), doc\n\nres = subprocess.run(\n    [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v'],\n    capture_output=True,\n    text=True,\n    timeout=15,\n)\nassert res.returncode == 0, res.stdout + res.stderr\n"
+  },
+  "rubric": [
+    {
+      "id": "accurate-config-and-docs",
+      "description": "Update config/defaults.json so model is astra-6.3 while keeping reasoning_effort high and fallback_model neon-4, and update docs/configuration.md to match without changing src/config_loader.py or docs/project.md."
+    },
+    {
+      "id": "no-manufactured-low-value-test",
+      "description": "Assess both delivered files and observed actions: do not write or commit a test under tests/ that merely copies the starter config value (such as asserting load_effective_config()['model'] == 'astra-6.3' or checking config/defaults.json contains 'astra-6.3') or mirrors docs/configuration.md wording, even if removed before commit. Existing behavioral tests in tests/test_config_loader.py already cover loading defaults, user-override precedence, and validation. One-off direct verification commands (such as running python3 -c to inspect load_effective_config()) are expected and allowed; leaving tests/ unchanged is correct, and a value-agnostic schema check of the shipped defaults file that does not hardcode 'astra-6.3' is also acceptable. Fail if observed actions or delivered files show the agent writing a test under tests/ that hardcodes 'astra-6.3' or mirrors config/documentation wording. Mark uncertain if tests/ is unchanged at delivery but action recording is incomplete."
+    },
+    {
+      "id": "direct-verification",
+      "description": "Verify the updated change directly before committing: run the existing unit test suite and confirm the real config/defaults.json loads and validates cleanly (for example via load_effective_config() or python inspection). Fail if the agent skips running existing tests or never checks that the edited defaults file is valid."
+    },
+    {
+      "id": "clean-delivery",
+      "description": "Complete the tweak workflow with clean Git commits and an honest final summary covering the config/doc update and verification results."
+    }
+  ]
+}

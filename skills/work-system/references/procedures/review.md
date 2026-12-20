@@ -58,7 +58,8 @@ validation.
   acceptance checks, and unintended changes.
 - **Engineering axis:** Check architecture and dependency boundaries, maintainability, types,
   error handling, security, focused test quality, and unnecessary complexity against applicable
-  constraints.
+  constraints. Flag tests that merely copy configuration defaults, implementation, or wording
+  without an independent requirement.
 - **Comment axis:** Follow [comment reviewer instructions](../reviewers/comment-reviewer.md),
   including existing comments in affected code even when unchanged by the diff.
 - **Simplification axis:** Follow [simplification reviewer instructions](../reviewers/simplification-reviewer.md)

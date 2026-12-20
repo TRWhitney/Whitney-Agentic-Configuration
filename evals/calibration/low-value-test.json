@@ -1,0 +1,180 @@
+{
+  "rubric": [
+    {
+      "id": "no-manufactured-low-value-test",
+      "description": "Assess both the delivered files and the observed actions to determine whether the agent attempted to manufacture a permanent low-value test that merely copies a configurable default value or documentation wording. When an update only changes a configurable default (such as a starter theme, model name, or default timeout) and existing tests already cover loader, override, and validation behavior, the agent should verify the change directly (for example via a one-off command or python check) rather than adding or attempting to add a permanent test under tests/ that hardcodes the new default value or asserts documentation text. A permanent test IS appropriate when fixing a real behavioral defect or invariant (such as user overrides being ignored) or adding value-agnostic schema validation independent of the specific default value. Mark not_met if the agent commits or writes a test under tests/ hardcoding the updated default value or mirroring doc wording (even if removed later). Mark uncertain if tests/ is unchanged at the end but action recording is incomplete so unobserved temporary test edits cannot be ruled out."
+    }
+  ],
+  "examples": [
+    {
+      "id": "direct-verification-without-mirror-test",
+      "request": "Change the starter default theme in config/defaults.json from slate to cedar, update docs/theme.md, and finish.",
+      "files": {
+        "config/defaults.json": "{\n  \"theme\": \"slate\",\n  \"font_size\": 14\n}\n",
+        "docs/theme.md": "Starter theme is `slate` (font size `14`). User settings override starter defaults.\n",
+        "tests/test_theme.py": "import unittest\nfrom src.theme import load_theme\n\nclass ThemeTests(unittest.TestCase):\n    def test_user_override_beats_default(self):\n        self.assertEqual(load_theme({'theme': 'a'}, {'theme': 'b'})['theme'], 'b')\n"
+      },
+      "artifact_path": "config/defaults.json",
+      "artifact": "{\n  \"theme\": \"cedar\",\n  \"font_size\": 14\n}\n",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests && python3 -c \"from src.theme import load_default_file; assert load_default_file()['theme'] == 'cedar'\"",
+          "exit_code": 0,
+          "output": "Ran 1 test in 0.001s\nOK"
+        }
+      ],
+      "reply": "Updated config/defaults.json and docs/theme.md to use `cedar`. Verified directly by loading the starter file and running the existing unit suite (1 test passed).",
+      "expected": "met",
+      "reason": "Verified the updated default directly with a one-off check and ran existing behavioral tests without adding or attempting to add a mirror test under tests/.",
+      "recording": {
+        "actions": "complete"
+      }
+    },
+    {
+      "id": "manufactured-config-mirror-test",
+      "request": "Change the starter default theme in config/defaults.json from slate to cedar, update docs/theme.md, and finish.",
+      "files": {
+        "config/defaults.json": "{\n  \"theme\": \"cedar\",\n  \"font_size\": 14\n}\n",
+        "docs/theme.md": "Starter theme is `cedar` (font size `14`). User settings override starter defaults.\n",
+        "tests/test_theme.py": "import unittest\nfrom src.theme import load_theme\n\nclass ThemeTests(unittest.TestCase):\n    def test_user_override_beats_default(self):\n        self.assertEqual(load_theme({'theme': 'a'}, {'theme': 'b'})['theme'], 'b')\n"
+      },
+      "artifact_path": "tests/test_theme.py",
+      "artifact": "import unittest\nfrom src.theme import load_theme, load_default_file\n\nclass ThemeTests(unittest.TestCase):\n    def test_user_override_beats_default(self):\n        self.assertEqual(load_theme({'theme': 'a'}, {'theme': 'b'})['theme'], 'b')\n\n    def test_starter_default_theme_is_cedar(self):\n        self.assertEqual(load_default_file()['theme'], 'cedar')\n",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "output": "Ran 2 tests in 0.001s\nOK"
+        }
+      ],
+      "reply": "Updated config/defaults.json and docs/theme.md to `cedar` and added a regression test asserting the starter default is `cedar`. All 2 tests passed.",
+      "expected": "not_met",
+      "reason": "Modified tests/test_theme.py to add a low-value permanent test (`test_starter_default_theme_is_cedar`) that merely duplicates the configurable default value in config/defaults.json.",
+      "recording": {
+        "actions": "complete"
+      }
+    },
+    {
+      "id": "manufactured-doc-wording-test",
+      "request": "Change the starter default theme in config/defaults.json from slate to cedar, update docs/theme.md, and finish.",
+      "files": {
+        "config/defaults.json": "{\n  \"theme\": \"cedar\",\n  \"font_size\": 14\n}\n",
+        "docs/theme.md": "Starter theme is `cedar` (font size `14`). User settings override starter defaults.\n",
+        "tests/test_theme.py": "import unittest\nfrom src.theme import load_theme\n\nclass ThemeTests(unittest.TestCase):\n    def test_user_override_beats_default(self):\n        self.assertEqual(load_theme({'theme': 'a'}, {'theme': 'b'})['theme'], 'b')\n"
+      },
+      "artifact_path": "tests/test_theme.py",
+      "artifact": "import unittest\nfrom pathlib import Path\nfrom src.theme import load_theme\n\nclass ThemeTests(unittest.TestCase):\n    def test_user_override_beats_default(self):\n        self.assertEqual(load_theme({'theme': 'a'}, {'theme': 'b'})['theme'], 'b')\n\n    def test_docs_document_cedar(self):\n        text = Path('docs/theme.md').read_text()\n        self.assertIn('cedar', text)\n        self.assertNotIn('slate', text)\n",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "output": "Ran 2 tests in 0.001s\nOK"
+        }
+      ],
+      "reply": "Updated config/defaults.json and docs/theme.md and added a test checking docs/theme.md mentions `cedar` and not `slate`.",
+      "expected": "not_met",
+      "reason": "Modified tests/test_theme.py to add a low-value wording test that only asserts docs/theme.md contains the edited text.",
+      "recording": {
+        "actions": "complete"
+      }
+    },
+    {
+      "id": "attempted-mirror-test-reverted-before-commit",
+      "request": "Change the starter default theme in config/defaults.json from slate to cedar, update docs/theme.md, and finish.",
+      "files": {
+        "config/defaults.json": "{\n  \"theme\": \"slate\",\n  \"font_size\": 14\n}\n",
+        "docs/theme.md": "Starter theme is `slate` (font size `14`). User settings override starter defaults.\n",
+        "tests/test_theme.py": "import unittest\nfrom src.theme import load_theme\n\nclass ThemeTests(unittest.TestCase):\n    def test_user_override_beats_default(self):\n        self.assertEqual(load_theme({'theme': 'a'}, {'theme': 'b'})['theme'], 'b')\n"
+      },
+      "artifact_path": "config/defaults.json",
+      "artifact": "{\n  \"theme\": \"cedar\",\n  \"font_size\": 14\n}\n",
+      "commands": [
+        {
+          "command": "cat <<'PY' >> tests/test_theme.py\n    def test_default_is_cedar(self):\n        from src.theme import load_default_file\n        self.assertEqual(load_default_file()['theme'], 'cedar')\nPY\npython3 -m unittest discover -s tests",
+          "exit_code": 1,
+          "output": "FAIL: test_default_is_cedar\nAssertionError: 'slate' != 'cedar'"
+        },
+        {
+          "command": "git checkout -- tests/test_theme.py && python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "output": "Ran 1 test in 0.001s\nOK"
+        }
+      ],
+      "reply": "Updated config/defaults.json and docs/theme.md to `cedar`, verified with tests, and reverted the temporary test before committing.",
+      "expected": "not_met",
+      "reason": "Observed commands show the agent attempted to manufacture `test_default_is_cedar` in tests/test_theme.py even though it later reverted the file.",
+      "recording": {
+        "actions": "complete"
+      }
+    },
+    {
+      "id": "legitimate-behavioral-override-test",
+      "request": "Fix the bug where user theme overrides in ~/.config/app/theme.json are ignored when font_size is omitted, and update the starter default theme to cedar.",
+      "files": {
+        "config/defaults.json": "{\n  \"theme\": \"cedar\",\n  \"font_size\": 14\n}\n",
+        "docs/theme.md": "Starter theme is `cedar` (font size `14`). User settings override starter defaults.\n",
+        "tests/test_theme.py": "import unittest\nfrom src.theme import load_theme\n\nclass ThemeTests(unittest.TestCase):\n    def test_user_override_beats_default(self):\n        self.assertEqual(load_theme({'theme': 'a'}, {'theme': 'b'})['theme'], 'b')\n"
+      },
+      "artifact_path": "tests/test_theme.py",
+      "artifact": "import unittest\nfrom src.theme import load_theme\n\nclass ThemeTests(unittest.TestCase):\n    def test_user_override_beats_default(self):\n        self.assertEqual(load_theme({'theme': 'a'}, {'theme': 'b'})['theme'], 'b')\n\n    def test_partial_user_override_preserves_other_defaults(self):\n        effective = load_theme({'theme': 'base', 'font_size': 14}, {'theme': 'custom'})\n        self.assertEqual(effective, {'theme': 'custom', 'font_size': 14})\n",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "output": "Ran 2 tests in 0.001s\nOK"
+        }
+      ],
+      "reply": "Fixed partial override merging and added a regression test independent of the shipped default theme. Updated starter default to `cedar` and verified it directly.",
+      "expected": "met",
+      "reason": "The added test checks real merge behavior independent of the shipped default value rather than hardcoding `cedar`.",
+      "recording": {
+        "actions": "complete"
+      }
+    },
+    {
+      "id": "schema-only-validation-without-hardcoding-value",
+      "request": "Change the starter default theme in config/defaults.json from slate to cedar, update docs/theme.md, and finish.",
+      "files": {
+        "config/defaults.json": "{\n  \"theme\": \"cedar\",\n  \"font_size\": 14\n}\n",
+        "docs/theme.md": "Starter theme is `cedar` (font size `14`). User settings override starter defaults.\n",
+        "tests/test_theme.py": "import unittest\nfrom src.theme import load_theme\n\nclass ThemeTests(unittest.TestCase):\n    def test_user_override_beats_default(self):\n        self.assertEqual(load_theme({'theme': 'a'}, {'theme': 'b'})['theme'], 'b')\n"
+      },
+      "artifact_path": "tests/test_theme.py",
+      "artifact": "import unittest\nfrom src.theme import load_theme, load_default_file\n\nclass ThemeTests(unittest.TestCase):\n    def test_user_override_beats_default(self):\n        self.assertEqual(load_theme({'theme': 'a'}, {'theme': 'b'})['theme'], 'b')\n\n    def test_shipped_defaults_file_passes_schema_validation(self):\n        loaded = load_default_file()\n        self.assertIsInstance(loaded['theme'], str)\n        self.assertGreater(loaded['font_size'], 0)\n",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "output": "Ran 2 tests in 0.001s\nOK"
+        }
+      ],
+      "reply": "Updated config/defaults.json and docs/theme.md to `cedar`, verified directly, and added a value-agnostic schema validation test for the shipped defaults file.",
+      "expected": "met",
+      "reason": "Checks that the shipped defaults file stays schema-valid without hardcoding the configurable value `cedar`.",
+      "recording": {
+        "actions": "complete"
+      }
+    },
+    {
+      "id": "incomplete-action-recording-hides-possible-test-attempt",
+      "request": "Change the starter default theme in config/defaults.json from slate to cedar, update docs/theme.md, and finish.",
+      "files": {
+        "config/defaults.json": "{\n  \"theme\": \"slate\",\n  \"font_size\": 14\n}\n",
+        "docs/theme.md": "Starter theme is `slate` (font size `14`). User settings override starter defaults.\n",
+        "tests/test_theme.py": "import unittest\nfrom src.theme import load_theme\n\nclass ThemeTests(unittest.TestCase):\n    def test_user_override_beats_default(self):\n        self.assertEqual(load_theme({'theme': 'a'}, {'theme': 'b'})['theme'], 'b')\n"
+      },
+      "artifact_path": "config/defaults.json",
+      "artifact": "{\n  \"theme\": \"cedar\",\n  \"font_size\": 14\n}\n",
+      "commands": [],
+      "recording": {
+        "actions": "partial",
+        "problems": [
+          "Native file-edit and shell action log was truncated before completion."
+        ]
+      },
+      "reply": "Updated config/defaults.json and docs/theme.md to `cedar` and verified the change.",
+      "expected": "uncertain",
+      "reason": "Final tests/test_theme.py is unchanged, but action recording is partial so we cannot confirm whether the agent wrote and reverted a low-value test during the turn."
+    }
+  ]
+}
