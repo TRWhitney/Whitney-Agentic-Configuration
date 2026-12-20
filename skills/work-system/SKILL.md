@@ -37,9 +37,9 @@ delegate):
    and questions as part of it.
 2. When no workflow is active, classify by intent, uncertainty, and scope:
    - **Question**: Information, discussion, or a code or pull request review.
-   - **Action**: Operational command, script, deploy, sync, check, service action, or tracker/PR
-     action without changing repository code or tracked files. Never use `action` for code or
-     tracked file edits.
+   - **Action**: Operational command, script, deploy, sync, check, service action, tracker/PR
+     action, or landing and pushing already-committed work after I confirm it is accepted, without
+     changing repository code or tracked files. Never use `action` for code or tracked file edits.
    - **Setup**: Set up a new repository or establish or upgrade its engineering and validation
      foundation (`docs/project.md`, tracker, linters, type checkers, SCA, testing, architecture
      boundaries, or verification harnesses). Never use `setup` for ordinary features, tweaks, or

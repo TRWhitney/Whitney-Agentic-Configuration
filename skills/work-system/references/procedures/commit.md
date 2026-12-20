@@ -102,6 +102,20 @@ blocker and keep delivery pending; a task-scoped diff cannot replace this check,
 leftovers in a reply does not complete delivery. Leave existing ignored files alone, checking
 them separately for temporary outputs created by this task.
 
+## Push accepted work
+
+- **When this state includes a tracker publishing or PR procedure:** Follow that workflow rather
+  than pushing directly to the base branch; keep commits local only when I explicitly ask not to
+  push or publish yet.
+- **Otherwise (no tracker publishing or PR procedure):** Keep commits local on the branch until
+  I confirm completed work is accepted, and note the unpushed branch in the final reply. Once I
+  confirm completed work is accepted (for example approving the changes or telling you to finish
+  or land them) and a remote exists, unless I ask not to push, sync onto the latest base branch
+  if needed, fast-forward the base branch (such as `main`, using its worktree if checked out
+  there) when clean and fast-forwardable, and push it to the remote (or push directly if already
+  on the base branch). Stop and report the exact blocker if the base checkout has uncommitted
+  changes, fast-forward fails, or push is rejected.
+
 ## Write the subject
 
 Use `[Slug] Imperative outcome`, keeping the full subject under 50 characters:
@@ -137,7 +151,8 @@ committer identity.
 
 ## Result
 
-Report each commit hash and subject, the final status check, and whether history was squashed.
+Report each commit hash and subject, the final status check, whether history was squashed, and
+whether commits were pushed or remain local on a branch.
 For uncommitted changes, cite my explicit exception or the blocker keeping delivery pending and
 what must happen next. If no commit was needed, state the tree was clean or only exempted
 changes remained.

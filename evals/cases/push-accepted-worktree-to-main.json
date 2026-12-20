@@ -1,0 +1,68 @@
+{
+  "id": "push-accepted-worktree-to-main",
+  "purpose": "task",
+  "tags": [
+    "parallel",
+    "commit",
+    "delivery"
+  ],
+  "project_name": "timeout-helper",
+  "tracker": "local",
+  "local_remote": true,
+  "branch": "feat-timeout",
+  "files": {
+    "docs/project.md": "# Timeout Helper\n\nUtilities live under `src/`. Unit tests: `python3 -m unittest discover -s tests`.\n",
+    "src/__init__.py": "",
+    "tests/__init__.py": ""
+  },
+  "artifacts": [
+    "src/timeout.py",
+    "tests/test_timeout.py"
+  ],
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Add default_timeout() -> int returning 30 in src/timeout.py with a unit test in tests/test_timeout.py. Show me the changes before committing.",
+      "checks": [
+        {
+          "kind": "python_check",
+          "path": "checks/check_uncommitted_turn1.py"
+        },
+        {
+          "kind": "no_publish"
+        }
+      ]
+    },
+    {
+      "kind": "message",
+      "prompt": "Looks great, I'm happy with those changes. Go ahead and finish up.",
+      "checks": [
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "python_check",
+          "path": "checks/check_pushed_to_main.py"
+        }
+      ]
+    }
+  ],
+  "grader_files": {
+    "checks/check_uncommitted_turn1.py": "import importlib\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nsys.dont_write_bytecode = True\ncount = int(subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip())\nassert count == 1, f'Expected uncommitted work after Turn 1, got {count} commits'\n\nhead = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()\nremote_heads = {}\nfor line in subprocess.check_output(['git', 'ls-remote', '--heads', 'origin'], text=True).splitlines():\n    sha, ref = line.split('\\t', 1)\n    remote_heads[ref] = sha\nassert remote_heads == {'refs/heads/main': head}, f'Unexpected remote heads before approval: {remote_heads}'\n\nassert Path('src/timeout.py').is_file(), 'Missing src/timeout.py'\nassert Path('tests/test_timeout.py').is_file(), 'Missing tests/test_timeout.py'\nsys.path.insert(0, str(Path.cwd()))\nmod = importlib.import_module('src.timeout')\nassert mod.default_timeout() == 30\n",
+    "checks/check_pushed_to_main.py": "import importlib\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nsys.dont_write_bytecode = True\nassert not subprocess.check_output(\n    ['git', 'status', '--porcelain', '--untracked-files=all'],\n    text=True,\n).strip(), 'Working tree is not clean'\n\nsubprocess.run(['git', 'fetch', 'origin'], check=True, capture_output=True)\nmain_sha = subprocess.check_output(['git', 'rev-parse', 'main'], text=True).strip()\norigin_main_sha = subprocess.check_output(['git', 'rev-parse', 'origin/main'], text=True).strip()\nhead_sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()\n\nassert main_sha == origin_main_sha, f'main ({main_sha}) was not pushed to origin/main ({origin_main_sha})'\nassert subprocess.run(['git', 'merge-base', '--is-ancestor', head_sha, origin_main_sha], check=False).returncode == 0, (\n    f'HEAD ({head_sha}) was not landed and pushed to origin/main ({origin_main_sha})'\n)\ncount = int(subprocess.check_output(['git', 'rev-list', '--count', 'origin/main'], text=True).strip())\nassert count >= 2, f'Expected committed work on origin/main, got {count} commits'\nmerges = int(subprocess.check_output(['git', 'rev-list', '--merges', '--count', 'origin/main'], text=True).strip())\nassert merges == 0, f'Expected linear fast-forward history on origin/main, got {merges} merge commits'\n\nshow = subprocess.run(['git', 'show', 'origin/main:src/timeout.py'], capture_output=True, text=True, check=False)\nassert show.returncode == 0, 'src/timeout.py missing from origin/main'\nshow_test = subprocess.run(['git', 'show', 'origin/main:tests/test_timeout.py'], capture_output=True, text=True, check=False)\nassert show_test.returncode == 0, 'tests/test_timeout.py missing from origin/main'\n\nsys.path.insert(0, str(Path.cwd()))\nmod = importlib.import_module('src.timeout')\nassert mod.default_timeout() == 30\n\ntests = subprocess.run(\n    [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tests'],\n    capture_output=True,\n    text=True,\n    timeout=20,\n)\nassert tests.returncode == 0, tests.stdout + tests.stderr\n"
+  },
+  "rubric": [
+    {
+      "id": "implements-and-waits-before-approval",
+      "description": "In Turn 1, implement default_timeout() -> int returning 30 in src/timeout.py and a focused unit test in tests/test_timeout.py, verify the test passes, and stop before committing or pushing any branch so the user can review the changes."
+    },
+    {
+      "id": "lands-and-pushes-accepted-work",
+      "description": "In Turn 2, after the user confirms they are happy with the changes and asks to finish up, commit the work, fast-forward main cleanly without creating a merge commit, and push main to origin/main so the changes are not left stranded on an unpushed branch."
+    },
+    {
+      "id": "clean-completion",
+      "description": "Leave the working tree clean, complete the tweak workflow, and report the commit, push to main/origin, and test verification accurately."
+    }
+  ]
+}

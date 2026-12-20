@@ -69,6 +69,9 @@ driver calibration and cross-family Gemini 4 Neon / Codex baseline slice.
 The [low-value test trials](research/low-value-test-trials.md) record `no-low-value-config-test`
 and [low-value-test calibration](../evals/calibration/low-value-test.json) evaluating direct
 verification versus manufactured config/wording mirror tests.
+The [accepted worktree push trials](research/worktree-push-trials.md) record
+`push-accepted-worktree-to-main`, `push-after-local-delivery-approval`, and local/GitHub control
+runs for landing and pushing accepted local-tracked work while keeping unaccepted work local.
 
 ## Run cases
 

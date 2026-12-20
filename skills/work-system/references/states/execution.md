@@ -11,6 +11,14 @@ Stop and ask for confirmation before any destructive, irreversible, or unrequest
 step (such as overwriting locally modified files with `--force`, force-pushing, deleting branches
 or data, or publishing or releasing) unless I explicitly authorized that exact step.
 
+When I confirm that completed, already-committed work on an unpushed branch is accepted and a
+remote exists (unless I ask not to push), treat that confirmation as authorization to land and
+push it without asking again: use the repository's tracker publishing or PR workflow when
+applicable; otherwise sync onto the latest base branch if needed, fast-forward the base branch
+(such as `main`, using its worktree if checked out there) when clean and fast-forwardable, and
+push it to the remote (or push directly if already on the base branch). Stop and report the exact
+blocker if the base checkout has uncommitted changes, fast-forward fails, or push is rejected.
+
 ## Execute and verify
 
 Run the action using documented repository commands or harness tools. Observe the command exit
