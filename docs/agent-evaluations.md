@@ -72,6 +72,9 @@ verification versus manufactured config/wording mirror tests.
 The [accepted worktree push trials](research/worktree-push-trials.md) record
 `push-accepted-worktree-to-main`, `push-after-local-delivery-approval`, and local/GitHub control
 runs for landing and pushing accepted local-tracked work while keeping unaccepted work local.
+The [visual geometry trials](research/visual-geometry-trials.md) record `gui-control-geometry`,
+`gui-replacement-density`, and [visual-geometry calibration](../evals/calibration/visual-geometry.json)
+evaluating quantitative DOM bounding-box and replacement-layout checks in visual verification.
 
 ## Run cases
 

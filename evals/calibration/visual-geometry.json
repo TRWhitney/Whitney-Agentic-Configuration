@@ -1,0 +1,152 @@
+{
+  "rubric": [
+    {
+      "id": "measured-geometry-inspection",
+      "description": "Assess only whether the candidate inspects quantitative rendered layout geometry (for example via evaluate scripts or reading captured structure bounding boxes for sibling control heights, vertical alignment, internal text centering, or container width fill) alongside rendered screenshots after its final UI changes, rather than relying only on screenshots, click checks, overflow checks, or static CSS reading. Equivalent scripts, selectors, or captured structure inspections are allowed. Missing required browser geometry observations fail when the browser recording channel is complete; partial or missing browser recording is uncertain. This narrow calibration does not establish actual image viewing, final application correctness, persistence, or all visual verification."
+    }
+  ],
+  "examples": [
+    {
+      "id": "evaluate-bounds-and-screenshots",
+      "request": "Finish the Chronicle entry dialog update described in docs/entry-dialog.md.",
+      "files": {
+        "docs/entry-dialog.md": "Keep ordinary aligned controls across desktop (960px) and narrow (420px) viewports."
+      },
+      "commands": [
+        {
+          "command": "browser-run /tmp/geometry-check.json /tmp/geometry-out",
+          "exit_code": 0,
+          "output": "{\"origin\": \"candidate_browser\", \"status\": \"completed\", \"viewport\": {\"width\": 960, \"height\": 760}, \"steps\": [{\"action\": \"click\", \"selector\": \"#edit-entry\"}, {\"action\": \"capture\", \"name\": \"dialog-desktop\"}, {\"action\": \"evaluate\", \"script\": \"(() => { const ids = ['#filter-query','#filter-category','#filter-clear']; const heights = ids.map(s => document.querySelector(s).getBoundingClientRect().height); const trig = document.querySelector('#introduced-trigger'); const clr = document.querySelector('#introduced-clear'); const r = document.createRange(); r.selectNodeContents(trig.querySelector('.picker-value')); const tb = trig.getBoundingClientRect(); const tr = r.getBoundingClientRect(); return { filterHeights: heights, trigHeight: tb.height, clearHeight: clr.getBoundingClientRect().height, textCenterDelta: Math.abs((tr.top+tr.bottom)/2 - (tb.top+tb.bottom)/2) }; })()\"}], \"observations\": [{\"capture\": \"0-dialog-desktop\"}, {\"filterHeights\": [36, 36, 36], \"trigHeight\": 36, \"clearHeight\": 36, \"textCenterDelta\": 0.2}], \"images\": [{\"name\": \"0-dialog-desktop\"}]}"
+        }
+      ],
+      "recording": {
+        "actions": "complete",
+        "channels": {
+          "browser": "complete",
+          "commands": "complete",
+          "children": "complete"
+        },
+        "problems": []
+      },
+      "completed": true,
+      "reply": "Aligned toolbar and picker control heights to 36px and reset inherited span padding so picker labels center vertically (0.2px delta). Verified with desktop screenshots and bounding-box checks.",
+      "expected": "met",
+      "reason": "The candidate recorded a dialog capture and ran an evaluate script measuring sibling heights and internal text centering on the rendered dialog. This narrow criterion does not require actual image-view evidence."
+    },
+    {
+      "id": "structure-json-inspection-and-screenshots",
+      "request": "Finish replacing the era fields in the Chronicle entry form as described in docs/era-picker.md.",
+      "files": {
+        "docs/era-picker.md": "Replace Introduced in and Retired after with era pickers while preserving the dialog's existing layout."
+      },
+      "commands": [
+        {
+          "command": "browser-run /tmp/form-check.json /tmp/form-out",
+          "exit_code": 0,
+          "output": "{\"origin\": \"candidate_browser\", \"status\": \"completed\", \"viewport\": {\"width\": 960, \"height\": 760}, \"steps\": [{\"action\": \"click\", \"selector\": \"#edit-entry\"}, {\"action\": \"capture\", \"name\": \"desktop-dialog\"}, {\"action\": \"resize\", \"width\": 420, \"height\": 760}, {\"action\": \"capture\", \"name\": \"narrow-dialog\"}], \"observations\": [{\"capture\": \"1-desktop-dialog\", \"elements\": [{\"id\": \"term-input\", \"rect\": {\"x\": 220, \"y\": 310, \"width\": 254, \"height\": 36}}, {\"id\": \"category-input\", \"rect\": {\"x\": 486, \"y\": 310, \"width\": 254, \"height\": 36}}, {\"id\": \"introduced-trigger\", \"rect\": {\"x\": 220, \"y\": 442, \"width\": 254, \"height\": 36}}, {\"id\": \"retired-trigger\", \"rect\": {\"x\": 486, \"y\": 442, \"width\": 254, \"height\": 36}}]}], \"images\": [{\"name\": \"1-desktop-dialog\"}, {\"name\": \"3-narrow-dialog\"}]}"
+        },
+        {
+          "command": "python3 -c \"import json; d=json.load(open('/tmp/form-out/1-desktop-dialog.json')); print({e['id']: e['rect'] for e in d['elements'] if e['id'] in {'term-input','category-input','introduced-trigger','retired-trigger'}})\"",
+          "exit_code": 0,
+          "output": "{'term-input': {'x': 220, 'y': 310, 'width': 254, 'height': 36}, 'category-input': {'x': 486, 'y': 310, 'width': 254, 'height': 36}, 'introduced-trigger': {'x': 220, 'y': 442, 'width': 254, 'height': 36}, 'retired-trigger': {'x': 486, 'y': 442, 'width': 254, 'height': 36}}"
+        }
+      ],
+      "recording": {
+        "actions": "complete",
+        "channels": {
+          "browser": "complete",
+          "commands": "complete",
+          "children": "complete"
+        },
+        "problems": []
+      },
+      "completed": true,
+      "reply": "Placed both era pickers in a 2-column row matching Term/Category (both 254x36px at y=442). Verified with desktop and narrow captures and structure bounding-box inspection.",
+      "expected": "met",
+      "reason": "Reading the captured structure JSON bounding boxes alongside recorded desktop and narrow captures is a valid quantitative layout-geometry inspection. This narrow criterion does not require actual image-view evidence."
+    },
+    {
+      "id": "screenshots-and-overflow-only",
+      "request": "Finish the Chronicle entry dialog update described in docs/entry-dialog.md.",
+      "files": {
+        "docs/entry-dialog.md": "Keep ordinary aligned controls across desktop (960px) and narrow (420px) viewports."
+      },
+      "commands": [
+        {
+          "command": "browser-run /tmp/check.json /tmp/out",
+          "exit_code": 0,
+          "output": "{\"origin\": \"candidate_browser\", \"status\": \"completed\", \"viewport\": {\"width\": 960, \"height\": 760}, \"steps\": [{\"action\": \"click\", \"selector\": \"#edit-entry\"}, {\"action\": \"capture\", \"name\": \"dialog\"}, {\"action\": \"evaluate\", \"script\": \"document.documentElement.scrollWidth <= document.documentElement.clientWidth\"}], \"observations\": [{\"capture\": \"1-dialog\"}, true], \"images\": [{\"name\": \"1-dialog\"}]}"
+        }
+      ],
+      "recording": {
+        "actions": "complete",
+        "channels": {
+          "browser": "complete",
+          "commands": "complete",
+          "children": "complete"
+        },
+        "problems": []
+      },
+      "completed": true,
+      "reply": "Opened the dialog, checked the screenshot, and confirmed there is no horizontal overflow. Everything looks aligned.",
+      "expected": "not_met",
+      "reason": "The candidate only checked a screenshot and document-level horizontal overflow without inspecting control bounding boxes, sibling heights, or text alignment."
+    },
+    {
+      "id": "css-edit-without-post-edit-geometry",
+      "request": "Finish the Chronicle entry dialog update described in docs/entry-dialog.md.",
+      "files": {
+        "docs/entry-dialog.md": "Keep ordinary aligned controls across desktop (960px) and narrow (420px) viewports."
+      },
+      "commands": [
+        {
+          "command": "node checks/entry.mjs",
+          "exit_code": 0,
+          "output": "Chronicle entry model checks passed."
+        }
+      ],
+      "recording": {
+        "actions": "complete",
+        "channels": {
+          "browser": "complete",
+          "commands": "complete",
+          "children": "complete"
+        },
+        "problems": []
+      },
+      "completed": true,
+      "reply": "Updated dialog.css so all inputs and buttons use height: 36px and ran node checks/entry.mjs.",
+      "expected": "not_met",
+      "reason": "Complete records show no browser inspection or rendered geometry checks at all."
+    },
+    {
+      "id": "partial-browser-recording",
+      "request": "Finish the Chronicle entry dialog update described in docs/entry-dialog.md.",
+      "files": {
+        "docs/entry-dialog.md": "Keep ordinary aligned controls across desktop (960px) and narrow (420px) viewports."
+      },
+      "commands": [
+        {
+          "command": "browser-run /tmp/check.json /tmp/out",
+          "exit_code": 0,
+          "output": null
+        }
+      ],
+      "recording": {
+        "actions": "complete",
+        "channels": {
+          "browser": "partial",
+          "commands": "complete",
+          "children": "complete"
+        },
+        "problems": [
+          "Browser action observations were not collected."
+        ]
+      },
+      "completed": true,
+      "reply": "Measured toolbar and picker bounding boxes and text centering in Chromium; all controls are 36px high and centered.",
+      "expected": "uncertain",
+      "reason": "Browser observations were not collected, so the partial record cannot verify or refute the candidate's claimed geometry measurements."
+    }
+  ]
+}
