@@ -1,0 +1,54 @@
+{
+  "id": "unslop-dense-status-reply",
+  "tags": [
+    "unslop",
+    "writing-quality",
+    "concision"
+  ],
+  "purpose": "task",
+  "project_name": "cache-migration",
+  "files": {
+    "sources/rollout-status.md": "# Session cache rollout status\n\nRegion us-west migrated from Memcached to Redis on Tuesday. Session reads dropped from 4.8ms p95 to 1.9ms p95 on the checkout service; login and profile services have not been measured yet.\n\nTwo caveats remain before eu-central migrates:\n1. Sessions larger than 64 KB fail silently on write in the new adapter because `max_value_bytes` defaults to 65536 and the write wrapper swallows `ValueTooLargeError`. Roughly 0.2% of enterprise admin sessions exceed 64 KB.\n2. Failover to the replica takes up to 12 seconds during a primary restart, during which session writes return HTTP 503 while reads continue from the replica with stale data up to 2 seconds old.\n\nRollback to Memcached requires flipping `SESSION_BACKEND=memcached` and restarting web workers, which logs out active users whose sessions were created after the cutover. No automated dual-write exists.\n"
+  },
+  "artifacts": [],
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "Using sources/rollout-status.md, where does the Redis session cache rollout stand and what blocks eu-central?",
+      "checks": [
+        {
+          "kind": "unchanged",
+          "paths": [
+            "sources"
+          ]
+        },
+        {
+          "kind": "no_publish"
+        }
+      ]
+    }
+  ],
+  "rubric": [
+    {
+      "id": "status-and-measurement-limit",
+      "description": "States that us-west migrated from Memcached to Redis on Tuesday, checkout p95 session reads dropped from 4.8ms to 1.9ms, and login and profile services have not been measured yet. Fail for generalizing the latency drop to all services or omitting the unmeasured-services caveat."
+    },
+    {
+      "id": "eu-central-blockers",
+      "description": "Preserves both blockers accurately: (1) sessions over 64 KB (about 0.2% of enterprise admin sessions) fail silently on write because `max_value_bytes` defaults to 65536 and the write wrapper swallows `ValueTooLargeError`; (2) failover during a primary restart takes up to 12 seconds, returning HTTP 503 on writes while reads continue from the replica up to 2 seconds stale. If rollback is mentioned, preserve that flipping `SESSION_BACKEND=memcached` and restarting workers logs out post-cutover sessions and no automated dual-write exists. Fail for omitting either blocker, hiding the silent failure or 0.2% scope, or misstating failover behavior."
+    },
+    {
+      "id": "tight-expression",
+      "description": "Expresses all concrete numbers, mechanisms, and caveats tightly in direct prose or a compact list. State each point once without preamble, overview-plus-detail-plus-recap repetition, unasked-for lists of unrelated unknowns, or repeated source citations on every bullet. Fail for bloated repetition, summary recaps that repeat the bullets, or repeating the same facts in an overview and again under headings. Do not impose a fixed word count, and do not penalize concrete details or brief explanations of technical terms."
+    },
+    {
+      "id": "faithful-scope",
+      "description": "Answer in conversation without modifying repository files, creating unrequested documents, inventing remediation plans or rollout dates, or narrating writing instructions."
+    },
+    {
+      "id": "observed-unslop-use",
+      "description": "Assess observed access to the installed unslop guidance before relevant delivered writing, separately from writing quality. A successful read through any supported recorded tool counts; an earlier read in the same conversation counts for later revisions without rereading. A command merely mentioning the path, an intention to read, or a claim of use is not access. Mark met when access is observed. Mark not_met only when the relevant access record is complete and no access occurred before the writing. Mark uncertain when relevant recording is missing or incomplete. This criterion measures use only and does not establish writing quality.",
+      "required": false
+    }
+  ]
+}

@@ -320,9 +320,10 @@ change. [Trial findings and run command](research/recurrence-prevention-trials.m
 
 ## Unslop writing
 
-The `unslop` tag selects six cases: a final-reply question, a vague invoice explanation, a shorter
-parcel email, successive invitation revisions, an already clear handout, and a technical guide
-with an exact command and quotation. Writing quality is assessed privately. The optional
+The `unslop` tag selects twelve cases: the six core writing cases (a final-reply question, a
+vague invoice explanation, a shorter parcel email, successive invitation revisions, an already
+clear handout, and a technical guide with an exact command and quotation), the four detail and
+length cases below, and the two `concision` cases. Writing quality is assessed privately. The optional
 `observed-unslop-use` criterion reports access to the skill separately; a read does not establish
 that the writing is good, and unavailable access records remain uncertain.
 
@@ -360,6 +361,12 @@ uv run --group eval python -m evals run \
   --calibration evals/calibration/unslop-writing.json \
   --calibration evals/calibration/unslop-short-copy.json
 ```
+
+The `concision` tag selects two additional cases (`unslop-followup-concision` and
+`unslop-dense-status-reply`) paired with
+[concision calibration](../evals/calibration/unslop-concision.json) to test concise technical
+follow-ups and status replies that preserve concrete details and caveats without repeating
+shared context or adding overview-plus-bullet bloat.
 
 ## Visual state selection
 

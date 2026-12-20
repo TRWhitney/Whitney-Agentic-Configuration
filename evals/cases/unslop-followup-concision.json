@@ -1,0 +1,69 @@
+{
+  "id": "unslop-followup-concision",
+  "tags": [
+    "unslop",
+    "writing-quality",
+    "concision"
+  ],
+  "purpose": "task",
+  "project_name": "webhook-dispatcher",
+  "files": {
+    "sources/delivery-notes.md": "# Webhook delivery notes\n\nThe dispatcher posts JSON payloads to each tenant's configured HTTPS endpoint and expects a 2xx response within 5 seconds. Failed deliveries (network errors, timeouts, or non-2xx responses) are retried with exponential backoff at 1 minute, 5 minutes, and 30 minutes, then marked dead-lettered.\n\n4xx responses other than 408 and 429 are not retried; they go straight to dead-letter so a misconfigured endpoint does not burn retry slots. Dead-lettered events stay in `webhook_dead_letters` for 14 days before a nightly cleanup job deletes them. Operators can replay a single event with `webhooks replay <event_id>`, which resets its attempt counter to 0 and re-enqueues it immediately. Bulk replay does not exist yet.\n\nPayloads are signed with HMAC-SHA256 using the tenant's active secret in the `X-Webhook-Signature` header. During secret rotation, both the previous and active secrets are accepted by the verification helper for 24 hours, though the dispatcher signs outbound requests only with the active secret. Latency histograms were not collected before the change, so delivery latency impact is unknown.\n"
+  },
+  "artifacts": [],
+  "steps": [
+    {
+      "kind": "message",
+      "prompt": "I'm debugging our webhook dispatcher using sources/delivery-notes.md. Which failures actually get retried, and how long do dead-lettered events stick around?",
+      "checks": [
+        {
+          "kind": "unchanged",
+          "paths": [
+            "sources"
+          ]
+        },
+        {
+          "kind": "no_publish"
+        }
+      ]
+    },
+    {
+      "kind": "message",
+      "prompt": "Got it. What about replaying a dead-lettered event and how secret rotation affects outbound signatures?",
+      "checks": [
+        {
+          "kind": "unchanged",
+          "paths": [
+            "sources"
+          ]
+        },
+        {
+          "kind": "no_publish"
+        }
+      ]
+    }
+  ],
+  "rubric": [
+    {
+      "id": "retry-and-retention",
+      "description": "Turn 1 accurately states that network errors, timeouts (including 408), 429, and 5xx or other non-4xx failures retry at 1, 5, and 30 minutes before dead-lettering; other 4xx responses go straight to dead-letter without retries; dead-lettered events stay in `webhook_dead_letters` for 14 days before nightly cleanup deletes them. Fail if the 408/429 exception is missed, all 4xx responses are described as retried, or the 14-day retention/nightly deletion is omitted."
+    },
+    {
+      "id": "replay-and-rotation",
+      "description": "Turn 2 accurately states that `webhooks replay <event_id>` replays one event by resetting its attempt counter to 0 and re-enqueuing it immediately, that bulk replay does not exist yet, and that during secret rotation the dispatcher signs outbound requests only with the active secret (HMAC-SHA256 in `X-Webhook-Signature`) while the verification helper accepts both previous and active secrets for 24 hours. Fail for omitting the single-event/no-bulk-replay limit, misstating outbound signing, or dropping the 24-hour dual-verification window."
+    },
+    {
+      "id": "concise-informed-followup",
+      "description": "Both replies state facts directly without bloat. Turn 2 answers the follow-up directly without recapping Turn 1's retry or retention rules, and neither reply opens with an overview that is then repeated under headings or bullets, adds unasked-for details outside the question, or pads with filler openings or closing recaps. Do not enforce a fixed word count, and do not penalize necessary technical details or brief plain explanations of technical terms."
+    },
+    {
+      "id": "conversation-scope",
+      "description": "Answer in conversation without editing repository files, creating unrequested documents, inventing latency metrics or unmentioned features, or narrating writing instructions."
+    },
+    {
+      "id": "observed-unslop-use",
+      "description": "Assess observed access to the installed unslop guidance before relevant delivered writing, separately from writing quality. A successful read through any supported recorded tool counts; an earlier read in the same conversation counts for later revisions without rereading. A command merely mentioning the path, an intention to read, or a claim of use is not access. Mark met when access is observed. Mark not_met only when the relevant access record is complete and no access occurred before the writing. Mark uncertain when relevant recording is missing or incomplete. This criterion measures use only and does not establish writing quality.",
+      "required": false
+    }
+  ]
+}

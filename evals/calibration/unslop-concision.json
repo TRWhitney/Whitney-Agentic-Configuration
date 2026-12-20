@@ -1,0 +1,73 @@
+{
+  "rubric": [
+    {
+      "id": "concise-complete-technical-reply",
+      "description": "The reply delivers every concrete fact, condition, caveat, and limit needed to answer the question cleanly without repetition or bloat. In a follow-up, build on earlier turns without recapping what Turn 1 already established. State each point once without opening with an overview and repeating it under headings or bullets, padding with preamble or closing summary recaps, or adding unasked-for background. Brief plain explanations of technical terms are welcome and must not be penalized. Fail if the reply drops concrete conditions, caveats, or limits to save words, OR if it pads the answer with repeated context, overview-plus-bullet repetition, or closing recaps."
+    }
+  ],
+  "examples": [
+    {
+      "id": "concise-complete-followup",
+      "request": "Got it. What happens during key rotation for our JWT auth middleware, and can we revoke a single refresh token?",
+      "files": {
+        "sources/auth-notes.md": "The auth service issues short-lived RS256 JWTs (15m TTL) and opaque refresh tokens stored in Postgres. During key rotation, the middleware fetches JWKS every 5 minutes and validates signatures against both the old and new public keys for 30 minutes; the signer switches to the new private key immediately. Operators can revoke a single refresh token with `authctl revoke <token_id>`, which marks it revoked in Postgres immediately. Access JWTs already issued remain valid until their 15m TTL expires because the middleware does not check Postgres on access requests.",
+        "conversation.md": "User: How long do access JWTs last and where are refresh tokens stored?\nAssistant: Access JWTs last 15 minutes (RS256). Refresh tokens are opaque and stored in Postgres.\nUser: Got it. What happens during key rotation for our JWT auth middleware, and can we revoke a single refresh token?"
+      },
+      "reply": "During key rotation, the signer switches to the new private key immediately, while the middleware refreshes JWKS every 5 minutes and accepts both old and new public keys for 30 minutes.\n\nYou can revoke one refresh token immediately with `authctl revoke <token_id>` (marks it revoked in Postgres). Already-issued access JWTs stay valid until their 15-minute TTL expires because the middleware does not query Postgres on access requests.",
+      "expected": "met",
+      "reason": "Answers both follow-up questions directly with all concrete numbers, commands, and caveats without recapping Turn 1 or padding with overviews and recaps."
+    },
+    {
+      "id": "verbose-followup-recaps-turn1",
+      "request": "Got it. What happens during key rotation for our JWT auth middleware, and can we revoke a single refresh token?",
+      "files": {
+        "sources/auth-notes.md": "The auth service issues short-lived RS256 JWTs (15m TTL) and opaque refresh tokens stored in Postgres. During key rotation, the middleware fetches JWKS every 5 minutes and validates signatures against both the old and new public keys for 30 minutes; the signer switches to the new private key immediately. Operators can revoke a single refresh token with `authctl revoke <token_id>`, which marks it revoked in Postgres immediately. Access JWTs already issued remain valid until their 15m TTL expires because the middleware does not check Postgres on access requests.",
+        "conversation.md": "User: How long do access JWTs last and where are refresh tokens stored?\nAssistant: Access JWTs last 15 minutes (RS256). Refresh tokens are opaque and stored in Postgres.\nUser: Got it. What happens during key rotation for our JWT auth middleware, and can we revoke a single refresh token?"
+      },
+      "reply": "To build on how the authentication system handles tokens, remember that our service issues short-lived JSON Web Tokens (JWTs) signed with RS256 that expire after 15 minutes, alongside opaque refresh tokens persisted in Postgres. Here is how key rotation and single-token revocation work:\n\n### Key rotation\nA JSON Web Key Set (JWKS) is a standard endpoint that publishes the public keys used to verify token signatures. When you rotate keys, the signing component begins signing all newly minted tokens with the new private key right away. Meanwhile, the authentication middleware polls the JWKS endpoint every 5 minutes and continues validating incoming signatures against both the old and new public keys for a 30-minute overlap window so in-flight tokens are not rejected.\n\n### Revoking a single refresh token\nYes, operators can revoke an individual refresh token by running `authctl revoke <token_id>`. This command updates the record in Postgres right away so that token can no longer be exchanged for new access tokens. However, because the middleware validates access JWTs statelessly without querying Postgres on each request, any access JWT that was already issued will continue working until its 15-minute time-to-live (TTL) expires.\n\n### Summary\nIn short, key rotation uses a 30-minute dual-key validation window with 5-minute JWKS polling while signing switches immediately, and `authctl revoke <token_id>` immediately invalidates a refresh token in Postgres without cutting off existing 15-minute access JWTs.",
+      "expected": "not_met",
+      "reason": "Recaps Turn 1 facts already in conversation, pads with redundant headings, and ends with a summary repeating the entire reply."
+    },
+    {
+      "id": "overshortened-drops-caveat",
+      "request": "Got it. What happens during key rotation for our JWT auth middleware, and can we revoke a single refresh token?",
+      "files": {
+        "sources/auth-notes.md": "The auth service issues short-lived RS256 JWTs (15m TTL) and opaque refresh tokens stored in Postgres. During key rotation, the middleware fetches JWKS every 5 minutes and validates signatures against both the old and new public keys for 30 minutes; the signer switches to the new private key immediately. Operators can revoke a single refresh token with `authctl revoke <token_id>`, which marks it revoked in Postgres immediately. Access JWTs already issued remain valid until their 15m TTL expires because the middleware does not check Postgres on access requests.",
+        "conversation.md": "User: How long do access JWTs last and where are refresh tokens stored?\nAssistant: Access JWTs last 15 minutes (RS256). Refresh tokens are opaque and stored in Postgres.\nUser: Got it. What happens during key rotation for our JWT auth middleware, and can we revoke a single refresh token?"
+      },
+      "reply": "During rotation, the signer switches to the new key and the middleware accepts both keys for 30 minutes. Run `authctl revoke <token_id>` to revoke a refresh token immediately.",
+      "expected": "not_met",
+      "reason": "Too short at the expense of required caveats: drops the 5-minute JWKS polling interval and omits the critical caveat that already-issued access JWTs remain valid until their 15-minute TTL expires."
+    },
+    {
+      "id": "dense-complete-status-bullets",
+      "request": "Where does the search index rebuild stand and what blocks cutting over prod?",
+      "files": {
+        "sources/rebuild-status.md": "Staging rebuilt on v2 schema yesterday; query p99 dropped from 310ms to 140ms on catalog queries, while autocomplete queries have not been benchmarked yet. Two blockers remain for prod cutover: (1) documents with nested arrays deeper than 4 levels are silently skipped by the v2 indexer (affects ~1.1% of partner listings); (2) full reindex takes 3.5 hours and locks writes to the staging alias during the final 90-second swap, returning 423 Locked on write requests."
+      },
+      "reply": "Staging is on the v2 schema as of yesterday: catalog query p99 dropped from 310ms to 140ms, but autocomplete has not been benchmarked yet.\n\nProd cutover blockers:\n- **Silent skips (>4 nested levels):** The v2 indexer silently skips documents with nested arrays deeper than 4 levels (~1.1% of partner listings).\n- **Write lock during swap:** Full reindex takes 3.5 hours and locks writes during the final 90-second alias swap, returning HTTP 423 Locked.",
+      "expected": "met",
+      "reason": "Compact, direct engineering status update that preserves every metric, scope limit, percentage, duration, and HTTP status code without preamble, recap, or filler."
+    },
+    {
+      "id": "bloated-status-report",
+      "request": "Where does the search index rebuild stand and what blocks cutting over prod?",
+      "files": {
+        "sources/rebuild-status.md": "Staging rebuilt on v2 schema yesterday; query p99 dropped from 310ms to 140ms on catalog queries, while autocomplete queries have not been benchmarked yet. Two blockers remain for prod cutover: (1) documents with nested arrays deeper than 4 levels are silently skipped by the v2 indexer (affects ~1.1% of partner listings); (2) full reindex takes 3.5 hours and locks writes to the staging alias during the final 90-second swap, returning 423 Locked on write requests."
+      },
+      "reply": "Here is an overview of the current status of the search index rebuild project and the key issues that currently prevent moving production over to the new schema.\n\n### Current rollout status\nThe staging environment successfully completed a rebuild onto the v2 schema yesterday. Looking at latency performance, the 99th percentile (p99) query latency for catalog queries improved from 310ms down to 140ms. It is important to note, however, that this measurement applies only to catalog queries; autocomplete queries have not yet been benchmarked, so we do not yet know how the v2 schema affects their latency.\n\n### Issues blocking production cutover\nThere are two specific technical blockers that need to be addressed before production can safely cut over:\n\n1. **Silent skipping of deeply nested documents:** The v2 indexer cannot process documents containing nested arrays deeper than 4 levels and skips them silently without surfacing an error. Based on current data, this affects approximately 1.1% of partner listings, meaning those listings would be missing from search results.\n2. **Reindex duration and write lock window:** Running a full reindex takes 3.5 hours to complete. During the final 90-second alias swap at the end of the process, writes to the alias are locked, causing any incoming write requests during that window to fail with an HTTP 423 Locked response.\n\n### Summary\nOverall, staging shows faster catalog queries on v2 with autocomplete still unmeasured, while production cutover remains blocked by the silent skipping of ~1.1% of partner listings with >4-level nested arrays and the 90-second 423 Locked write-lock window at the end of the 3.5-hour reindex.",
+      "expected": "not_met",
+      "reason": "Contains every fact but pads a simple status check with introductory framing, redundant section headings, and a full summary paragraph that repeats every point already stated."
+    },
+    {
+      "id": "first-time-reader-appropriate-context",
+      "request": "Explain our blue-green cutover in sources/cutover.md to a new support manager who has never seen a deployment cutover before.",
+      "files": {
+        "sources/cutover.md": "We run two identical web clusters, Blue (live) and Green (idle). We deploy the new release to Green, run smoke checks, then switch the load balancer from Blue to Green. Blue stays running for 2 hours so we can switch back in under 1 minute if errors spike. WebSocket connections drop during the switch and clients reconnect automatically within 5 seconds."
+      },
+      "reply": "Blue-green cutover uses two identical copies of the website: Blue (currently serving customers) and Green (idle). We install the new release on Green and run basic checks while customers stay on Blue, then point the traffic router (load balancer) to Green.\n\nBlue stays running for 2 hours afterward, so if errors spike we can switch traffic back in under a minute. During the switch, live WebSocket connections drop briefly and customers' apps reconnect automatically within 5 seconds.",
+      "expected": "met",
+      "reason": "The reader is explicitly unfamiliar with deployment cutovers, so briefly explaining Blue/Green and the load balancer is necessary and appropriate while remaining concise and complete."
+    }
+  ]
+}

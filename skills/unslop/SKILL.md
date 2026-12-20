@@ -9,7 +9,7 @@ Apply while drafting and before sending or saving.
 
 ## Stand on its own
 
-Lead with the point in an order a first-time reader can follow without earlier context. Introduce the subject and explain unfamiliar terms first.
+Lead with the point in an order a first-time reader can follow without earlier context. Introduce the subject and explain unfamiliar terms first. Say each point once: do not open with an overview and then repeat those points under headings or bullets, and do not recap earlier turns in a follow-up.
 
 Name things consistently; replace vague "it" or "the system." Describe behavior and practical consequences, not internal names or praise. Instead of "Robust failure handling," write: "If the importer cannot read a file, it stops. Files already imported remain in the library. Later files are not imported."
 
@@ -17,7 +17,7 @@ Use fact-backed examples when helpful; never invent details.
 
 ## Preserve intent and detail
 
-Shorten by cutting repetition and filler, never requirements, agreed decisions, consequences, limitations, or needed warnings. Required sections still apply when asked to be brief. Check revisions against the full request and prior decisions.
+Shorten by cutting repetition, preamble, filler, and unasked-for background or unrelated unknowns, never requirements, agreed decisions, consequences, real limitations, or needed warnings. Required sections still apply when asked to be brief. Check revisions against the full request and prior decisions.
 
 State who does what, how it works, and why it matters where needed. Connect actions to results and recommendations to reasons and tradeoffs. Make costs explicit. Keep headings, form labels, and buttons focused on purpose.
 
@@ -40,7 +40,7 @@ Use these examples to recognize problems, not to replace words mechanically.
 
 ## Formatting and final pass
 
-Prefer active voice when naming who acts helps ("The loader reads the file"). Use sentence-case headings, straight quotes, colons before lists or examples, and bold sparingly. Omit decorative emojis and labels that merely repeat the next sentence.
+Prefer active voice when naming who acts helps ("The loader reads the file"). Skip headings on short replies; use sentence-case headings, straight quotes, colons before lists or examples, and bold sparingly. Omit decorative emojis, repeated source citations on every bullet, and labels that merely repeat the next sentence.
 
 Avoid em dashes. Rewrite with periods or commas instead of parentheses, en dashes, or hyphens used as dashes.
 
